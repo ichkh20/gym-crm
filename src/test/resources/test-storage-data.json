@@ -1,0 +1,36 @@
+{
+  "trainees": [
+    {
+      "id": 1,
+      "firstName": "Test",
+      "lastName": "Trainee",
+      "userName": "Test.Trainee",
+      "password": "pwd",
+      "isActive": true,
+      "dateOfBirth": "2000-01-01T00:00:00",
+      "address": "Test Address"
+    }
+  ],
+  "trainers": [
+    {
+      "id": 1,
+      "firstName": "Test",
+      "lastName": "Trainer",
+      "userName": "Test.Trainer",
+      "password": "pwd",
+      "isActive": true,
+      "specialization": { "typeName": "Fitness" }
+    }
+  ],
+  "trainings": [
+    {
+      "id": 1,
+      "traineeId": 1,
+      "trainerId": 1,
+      "name": "Test Training",
+      "type": { "typeName": "Fitness" },
+      "date": "2026-01-01T10:00:00",
+      "duration": 30
+    }
+  ]
+}

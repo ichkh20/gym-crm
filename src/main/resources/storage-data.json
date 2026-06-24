@@ -1,0 +1,64 @@
+{
+  "trainees": [
+    {
+      "id": 1,
+      "firstName": "Michael",
+      "lastName": "Brown",
+      "userName": "Michael.Brown",
+      "password": "Ab12Cd34Ef",
+      "isActive": true,
+      "dateOfBirth": "1995-04-12T00:00:00",
+      "address": "12 Oak Street, Springfield"
+    },
+    {
+      "id": 2,
+      "firstName": "Emily",
+      "lastName": "Davis",
+      "userName": "Emily.Davis",
+      "password": "Zy98Xw76Vu",
+      "isActive": true,
+      "dateOfBirth": "1998-09-23T00:00:00",
+      "address": "45 Maple Avenue, Riverton"
+    }
+  ],
+  "trainers": [
+    {
+      "id": 1,
+      "firstName": "John",
+      "lastName": "Smith",
+      "userName": "John.Smith",
+      "password": "Qw12Er34Ty",
+      "isActive": true,
+      "specialization": { "typeName": "Fitness" }
+    },
+    {
+      "id": 2,
+      "firstName": "Anna",
+      "lastName": "Johnson",
+      "userName": "Anna.Johnson",
+      "password": "Pl09Ok87Ij",
+      "isActive": true,
+      "specialization": { "typeName": "Yoga" }
+    }
+  ],
+  "trainings": [
+    {
+      "id": 1,
+      "traineeId": 1,
+      "trainerId": 1,
+      "name": "Morning Cardio",
+      "type": { "typeName": "Fitness" },
+      "date": "2026-02-10T09:30:00",
+      "duration": 60
+    },
+    {
+      "id": 2,
+      "traineeId": 2,
+      "trainerId": 2,
+      "name": "Evening Yoga",
+      "type": { "typeName": "Yoga" },
+      "date": "2026-02-11T18:00:00",
+      "duration": 45
+    }
+  ]
+}
