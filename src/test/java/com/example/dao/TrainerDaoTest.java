@@ -1,59 +1,90 @@
 package com.example.dao;
 
+import com.example.config.TestPersistenceConfig;
+import com.example.entity.Trainee;
 import com.example.entity.Trainer;
-import org.junit.jupiter.api.BeforeEach;
+import com.example.entity.TrainingType;
+import com.example.entity.User;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
-import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@SpringJUnitConfig(TestPersistenceConfig.class)
+@Transactional
 class TrainerDaoTest {
 
+    @Autowired
     private TrainerDao trainerDao;
+    @Autowired
+    private TraineeDao traineeDao;
+    @Autowired
+    private SessionFactory sessionFactory;
 
-    @BeforeEach
-    void setUp() {
-        trainerDao = new TrainerDao();
-        trainerDao.setTrainerStorage(new HashMap<>());
+    private TrainingType persistType(String name) {
+        TrainingType type = new TrainingType();
+        type.setTypeName(name);
+        sessionFactory.getCurrentSession().persist(type);
+        return type;
     }
 
-    @Test
-    void addStoresAndFindByIdReturnsTrainer() {
+    private User newUser(String firstName, String lastName, String username, boolean active) {
+        User user = new User();
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        user.setUserName(username);
+        user.setPassword("pass123");
+        user.setIsActive(active);
+        return user;
+    }
+
+    private Trainer newTrainer(String firstName, String lastName, String username, boolean active, TrainingType type) {
         Trainer trainer = new Trainer();
-        trainer.setId(1L);
-
-        trainerDao.add(trainer);
-
-        assertEquals(Optional.of(trainer), trainerDao.findById(1L));
+        trainer.setUser(newUser(firstName, lastName, username, active));
+        trainer.setSpecialization(type);
+        return trainer;
     }
 
     @Test
-    void findByIdReturnsEmptyWhenAbsent() {
-        assertTrue(trainerDao.findById(2L).isEmpty());
+    void createPersistsTrainerAndGeneratesIds() {
+        Trainer saved = trainerDao.create(newTrainer("Anna", "Smith", "Anna.Smith", true, persistType("Cardio")));
+        assertTrue(saved.getId() != null && saved.getUser().getId() != null);
     }
 
     @Test
-    void updateStoresTrainer() {
-        Trainer trainer = new Trainer();
-        trainer.setId(1L);
-
-        trainerDao.update(trainer);
-
-        assertEquals(Optional.of(trainer), trainerDao.findById(1L));
+    void findByUsernameReturnsTrainer() {
+        trainerDao.create(newTrainer("Anna", "Smith", "Anna.Smith", true, persistType("Cardio")));
+        assertTrue(trainerDao.findByUsername("Anna.Smith").isPresent());
     }
 
     @Test
-    void findAllReturnsAllTrainers() {
-        Trainer t1 = new Trainer();
-        t1.setId(1L);
-        Trainer t2 = new Trainer();
-        t2.setId(2L);
-        trainerDao.add(t1);
-        trainerDao.add(t2);
+    void existsByUsernameReflectsPresence() {
+        trainerDao.create(newTrainer("Anna", "Smith", "Anna.Smith", true, persistType("Cardio")));
+        assertTrue(trainerDao.existsByUsername("Anna.Smith"));
+        assertTrue(!trainerDao.existsByUsername("Nobody.Here"));
+    }
 
-        assertEquals(2, trainerDao.findAll().size());
+    @Test
+    void findUnassignedReturnsActiveTrainersNotInRoster() {
+        TrainingType type = persistType("Cardio");
+        Trainer assigned = trainerDao.create(newTrainer("Anna", "Smith", "Anna.Smith", true, type));
+        Trainer unassignedActive = trainerDao.create(newTrainer("Bob", "Jones", "Bob.Jones", true, type));
+        trainerDao.create(newTrainer("Old", "Coach", "Old.Coach", false, type));
+
+        Trainee trainee = new Trainee();
+        trainee.setUser(newUser("John", "Doe", "John.Doe", true));
+        trainee.getTrainers().add(assigned);
+        traineeDao.create(trainee);
+
+        List<Trainer> unassigned = trainerDao.findUnassignedByTraineeUsername("John.Doe");
+
+        assertEquals(1, unassigned.size());
+        assertEquals("Bob.Jones", unassigned.get(0).getUser().getUserName());
     }
 }

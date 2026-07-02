@@ -2,8 +2,7 @@ package com.example.service.impl;
 
 import com.example.dao.TraineeDao;
 import com.example.dao.TrainerDao;
-import com.example.entity.Trainee;
-import com.example.entity.Trainer;
+import com.example.entity.User;
 import com.example.util.PasswordGenerator;
 import com.example.util.UsernameGenerator;
 import org.junit.jupiter.api.Test;
@@ -12,15 +11,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.List;
-import java.util.Set;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,50 +24,47 @@ class UserCredentialsGeneratorTest {
 
     @Mock
     private TraineeDao traineeDao;
-
     @Mock
     private TrainerDao trainerDao;
-
     @Mock
     private UsernameGenerator usernameGenerator;
-
     @Mock
     private PasswordGenerator passwordGenerator;
-
     @InjectMocks
-    private UserCredentialsGenerator userCredentialsGenerator;
+    private UserCredentialsGenerator generator;
 
     @Test
     void assignCredentialsSetsUsernamePasswordAndActive() {
-        Trainee user = new Trainee();
+        User user = new User();
         user.setFirstName("John");
         user.setLastName("Doe");
-        when(usernameGenerator.generate(anyString(), anyString(), any())).thenReturn("John.Doe");
-        when(passwordGenerator.generate()).thenReturn("Pass123456");
 
-        userCredentialsGenerator.assignCredentials(user);
+        when(usernameGenerator.generate(eq("John"), eq("Doe"), any())).thenReturn("John.Doe");
+        when(passwordGenerator.generate()).thenReturn("Abcd123456");
+
+        generator.assignCredentials(user);
 
         assertEquals("John.Doe", user.getUserName());
-        assertEquals("Pass123456", user.getPassword());
+        assertEquals("Abcd123456", user.getPassword());
         assertTrue(user.getIsActive());
     }
 
     @Test
-    void assignCredentialsCollectsUsernamesFromBothDaos() {
-        Trainee user = new Trainee();
+    void takenPredicateChecksBothTraineeAndTrainerDaos() {
+        User user = new User();
         user.setFirstName("John");
         user.setLastName("Doe");
+        when(passwordGenerator.generate()).thenReturn("Abcd123456");
+        when(usernameGenerator.generate(eq("John"), eq("Doe"), any())).thenAnswer(invocation -> {
+            Predicate<String> taken = invocation.getArgument(2);
+            taken.test("John.Doe");
+            return "John.Doe";
+        });
+        when(traineeDao.existsByUsername("John.Doe")).thenReturn(false);
+        when(trainerDao.existsByUsername("John.Doe")).thenReturn(false);
 
-        Trainee existingTrainee = new Trainee();
-        existingTrainee.setUserName("Existing.Trainee");
-        Trainer existingTrainer = new Trainer();
-        existingTrainer.setUserName("Existing.Trainer");
-        when(traineeDao.findAll()).thenReturn(List.of(existingTrainee));
-        when(trainerDao.findAll()).thenReturn(List.of(existingTrainer));
+        generator.assignCredentials(user);
 
-        userCredentialsGenerator.assignCredentials(user);
-
-        verify(usernameGenerator).generate(eq("John"), eq("Doe"),
-                eq(Set.of("Existing.Trainee", "Existing.Trainer")));
+        assertEquals("John.Doe", user.getUserName());
     }
 }

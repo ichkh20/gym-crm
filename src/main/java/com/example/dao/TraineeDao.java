@@ -2,50 +2,32 @@ package com.example.dao;
 
 import com.example.entity.Trainee;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Map;
 import java.util.Optional;
 
 @Repository
 @Slf4j
-public class TraineeDao {
+public class TraineeDao extends AbstractHibernateDao<Trainee> {
 
-    private Map<Long, Trainee> traineeStorage;
-
-    @Autowired
-    public void setTraineeStorage(Map<Long, Trainee> traineeStorage) {
-        this.traineeStorage = traineeStorage;
+    public TraineeDao(SessionFactory sessionFactory) {
+        super(sessionFactory, Trainee.class);
     }
 
-    public Trainee add(Trainee trainee) {
-        log.debug("Adding trainee to storage id={}", trainee.getId());
-        traineeStorage.put(trainee.getId(), trainee);
-        return trainee;
+    public Optional<Trainee> findByUsername(String username) {
+        log.debug("Finding trainee by username={}", username);
+        return session()
+                .createQuery("from Trainee t where t.user.userName = :username", Trainee.class)
+                .setParameter("username", username)
+                .uniqueResultOptional();
     }
 
-    public Trainee update(Trainee trainee) {
-        log.debug("Updating trainee in storage id={}", trainee.getId());
-        traineeStorage.put(trainee.getId(), trainee);
-        return trainee;
+    public boolean existsByUsername(String username) {
+        Long count = session()
+                .createQuery("select count(t.id) from Trainee t where t.user.userName = :username", Long.class)
+                .setParameter("username", username)
+                .getSingleResult();
+        return count > 0;
     }
-
-    public void delete(Trainee trainee) {
-        log.debug("Deleting trainee from storage id={}", trainee.getId());
-        traineeStorage.remove(trainee.getId());
-    }
-
-    public Optional<Trainee> findById(Long id){
-        log.debug("Finding trainee in storage by id={}", id);
-        return Optional.ofNullable(traineeStorage.get(id));
-    }
-
-    public Collection<Trainee> findAll(){
-        log.debug("Finding all trainees in storage, count={}", traineeStorage.size());
-        return new ArrayList<>(traineeStorage.values());
-    }
-
 }

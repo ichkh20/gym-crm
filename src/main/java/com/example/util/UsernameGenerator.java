@@ -2,22 +2,20 @@ package com.example.util;
 
 import org.springframework.stereotype.Component;
 
-import java.util.Set;
+import java.util.function.Predicate;
 
 @Component
 public class UsernameGenerator {
 
-    public String generate(String firstName,
-                                   String lastName,
-                                   Set<String> userNames) {
-        String username = firstName + "." + lastName;
-        if (!userNames.contains(username)) {
-            return username;
+    public String generate(String firstName, String lastName, Predicate<String> isTaken) {
+        String base = firstName + "." + lastName;
+        if (!isTaken.test(base)) {
+            return base;
         }
         int suffix = 1;
-        while (userNames.contains(username + suffix)) {
+        while (isTaken.test(base + suffix)) {
             suffix++;
         }
-        return username + suffix;
+        return base + suffix;
     }
 }

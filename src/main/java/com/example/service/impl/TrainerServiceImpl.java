@@ -3,50 +3,90 @@ package com.example.service.impl;
 import com.example.dao.TrainerDao;
 import com.example.entity.Trainer;
 import com.example.service.TrainerService;
-import lombok.Setter;
+import com.example.util.ValidationUtils;
+import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.Assert;
 
-import java.util.Optional;
-
-@Setter(onMethod_={@Autowired})
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class TrainerServiceImpl implements TrainerService {
 
-    private TrainerDao trainerDao;
-    private UserCredentialsGenerator userCredentialsGenerator;
-
+    private final TrainerDao trainerDao;
+    private final UserCredentialsGenerator userCredentialsGenerator;
+    private final AuthenticationService authenticationService;
 
     @Override
+    @Transactional
     public Trainer createTrainer(Trainer trainer) {
-        userCredentialsGenerator.assignCredentials(trainer);
-        trainerDao.add(trainer);
-        log.info("Created trainer id={} username={}", trainer.getId(), trainer.getUserName());
+        ValidationUtils.validateUser(trainer.getUser());
+        Assert.notNull(trainer.getSpecialization(), "Specialization is required");
+        userCredentialsGenerator.assignCredentials(trainer.getUser());
+        trainerDao.create(trainer);
+        log.info("Created trainer username={}", trainer.getUser().getUserName());
         return trainer;
     }
 
     @Override
-    public Trainer updateTrainer(Trainer trainer) {
-        if (checkIfTrainerAbsent(trainer)) {
-            throw new IllegalArgumentException("No trainer found with id=" + trainer.getId());
-        }
-        log.info("Updated trainer id={} username={}", trainer.getId(), trainer.getUserName());
-        return trainerDao.update(trainer);
+    @Transactional(readOnly = true)
+    public Trainer getTrainerByUsername(String username, String password) {
+        authenticationService.authenticate(username, password);
+        log.debug("Selecting trainer by username={}", username);
+        return trainerDao.findByUsername(username)
+                .orElseThrow(() -> new EntityNotFoundException("Trainer not found: " + username));
     }
 
     @Override
-    public Optional<Trainer> selectTrainer(Long id) {
-        log.debug("Selecting trainer by id={}", id);
-        return trainerDao.findById(id);
+    @Transactional
+    public Trainer updateTrainer(String username, String password, Trainer updatedData) {
+        authenticationService.authenticate(username, password);
+        ValidationUtils.validateUser(updatedData.getUser());
+        Assert.notNull(updatedData.getSpecialization(), "Specialization is required");
+        Trainer trainer = trainerDao.findByUsername(username)
+                .orElseThrow(() -> new EntityNotFoundException("Trainer not found: " + username));
+        trainer.getUser().setFirstName(updatedData.getUser().getFirstName());
+        trainer.getUser().setLastName(updatedData.getUser().getLastName());
+        trainer.getUser().setIsActive(updatedData.getUser().getIsActive());
+        trainer.setSpecialization(updatedData.getSpecialization());
+        log.info("Updated trainer username={}", username);
+        return trainer;
     }
 
-    private boolean checkIfTrainerAbsent(Trainer trainer) {
-        if (trainerDao.findById(trainer.getId()).isEmpty()) {
-            log.warn("No trainer found with id={}", trainer.getId());
-            return true;
+    @Override
+    @Transactional
+    public void changeTrainerPassword(String username, String password, String newPassword) {
+        authenticationService.authenticate(username, password);
+        Trainer trainer = trainerDao.findByUsername(username)
+                .orElseThrow(() -> new EntityNotFoundException("Trainer not found: " + username));
+        trainer.getUser().setPassword(newPassword);
+        log.info("Password changed for trainer username={}", username);
+    }
+
+    @Override
+    @Transactional
+    public void activateTrainer(String username, String password) {
+        setActiveStatus(username, password, true);
+    }
+
+    @Override
+    @Transactional
+    public void deactivateTrainer(String username, String password) {
+        setActiveStatus(username, password, false);
+    }
+
+    private void setActiveStatus(String username, String password, boolean activeStatus) {
+        authenticationService.authenticate(username, password);
+        Trainer trainer = trainerDao.findByUsername(username)
+                .orElseThrow(() -> new EntityNotFoundException("Trainer not found: " + username));
+        if (Boolean.valueOf(activeStatus).equals(trainer.getUser().getIsActive())) {
+            throw new IllegalStateException(
+                    "Trainer already in active=" + activeStatus + " state: " + username);
         }
-        return false;
+        trainer.getUser().setIsActive(activeStatus);
+        log.info("Set active={} for trainer username={}", activeStatus, username);
     }
 }

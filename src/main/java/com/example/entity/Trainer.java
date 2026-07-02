@@ -1,12 +1,22 @@
 package com.example.entity;
 
+import jakarta.persistence.*;
 import lombok.*;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(callSuper = true)
-public class Trainer extends User {
+@Entity
+@Table(name = "trainers")
+public class Trainer {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @ManyToOne
+    @JoinColumn(name = "specialization", nullable = false)
     private TrainingType specialization;
+    @OneToOne(cascade = CascadeType.ALL,  orphanRemoval = true)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 }

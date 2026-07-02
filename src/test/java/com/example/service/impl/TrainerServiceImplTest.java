@@ -2,6 +2,9 @@ package com.example.service.impl;
 
 import com.example.dao.TrainerDao;
 import com.example.entity.Trainer;
+import com.example.entity.TrainingType;
+import com.example.entity.User;
+import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -11,9 +14,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,54 +26,112 @@ class TrainerServiceImplTest {
 
     @Mock
     private TrainerDao trainerDao;
-
     @Mock
     private UserCredentialsGenerator userCredentialsGenerator;
-
+    @Mock
+    private AuthenticationService authenticationService;
     @InjectMocks
-    private TrainerServiceImpl trainerService;
+    private TrainerServiceImpl service;
 
-    @Test
-    void createTrainerAssignsCredentials(){
+    private Trainer trainer(String firstName, String lastName, String username, boolean active) {
+        User user = new User();
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        user.setUserName(username);
+        user.setPassword("pass");
+        user.setIsActive(active);
         Trainer trainer = new Trainer();
-        trainer.setId(1L);
-
-        trainerService.createTrainer(trainer);
-
-        verify(userCredentialsGenerator).assignCredentials(trainer);
-        verify(trainerDao).add(trainer);
+        trainer.setUser(user);
+        return trainer;
     }
 
     @Test
-    void updateTrainerWhenMissing() {
-        Trainer trainer = new Trainer();
-        trainer.setId(1L);
-        when(trainerDao.findById(1L)).thenReturn(Optional.empty());
+    void createAssignsCredentialsAndPersists() {
+        Trainer t = trainer("Anna", "Smith", null, false);
+        t.setSpecialization(new TrainingType());
 
-        assertThrows(IllegalArgumentException.class, () -> trainerService.updateTrainer(trainer));
+        Trainer result = service.createTrainer(t);
 
-        verify(trainerDao, never()).update(any());
+        verify(userCredentialsGenerator).assignCredentials(t.getUser());
+        verify(trainerDao).create(t);
+        assertSame(t, result);
     }
 
     @Test
-    void updateTrainerWhenPresent(){
-        Trainer trainer = new Trainer();
-        trainer.setId(1L);
-        when(trainerDao.findById(1L)).thenReturn(Optional.of(trainer));
-
-        trainerService.updateTrainer(trainer);
-
-        verify(trainerDao).update(trainer);
+    void createThrowsWhenSpecializationMissing() {
+        Trainer t = trainer("Anna", "Smith", null, false);
+        assertThrows(IllegalArgumentException.class, () -> service.createTrainer(t));
     }
 
     @Test
-    void selectTrainerFromDao(){
-        Trainer trainer = new Trainer();
-        trainer.setId(1L);
-        when(trainerDao.findById(1L)).thenReturn(Optional.of(trainer));
+    void getByUsernameAuthenticatesAndReturns() {
+        Trainer t = trainer("Anna", "Smith", "Anna.Smith", true);
+        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(t));
 
-        Optional<Trainer> result = trainerService.selectTrainer(1L);
+        Trainer result = service.getTrainerByUsername("Anna.Smith", "pass");
 
-        assertEquals(Optional.of(trainer), result);
+        verify(authenticationService).authenticate("Anna.Smith", "pass");
+        assertSame(t, result);
+    }
+
+    @Test
+    void getByUsernameThrowsWhenAbsent() {
+        when(trainerDao.findByUsername("Ghost.User")).thenReturn(Optional.empty());
+        assertThrows(EntityNotFoundException.class,
+                () -> service.getTrainerByUsername("Ghost.User", "pass"));
+    }
+
+    @Test
+    void updateCopiesFieldsAndSpecialization() {
+        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
+        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
+
+        Trainer updatedData = trainer("Annie", "Smithson", "ignored", false);
+        TrainingType newSpec = new TrainingType();
+        newSpec.setTypeName("Yoga");
+        updatedData.setSpecialization(newSpec);
+
+        Trainer result = service.updateTrainer("Anna.Smith", "pass", updatedData);
+
+        assertEquals("Annie", result.getUser().getFirstName());
+        assertSame(newSpec, result.getSpecialization());
+    }
+
+    @Test
+    void changePasswordSetsNewPassword() {
+        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
+        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
+
+        service.changeTrainerPassword("Anna.Smith", "pass", "newSecret");
+
+        assertEquals("newSecret", existing.getUser().getPassword());
+    }
+
+    @Test
+    void activateWhenInactiveSetsActive() {
+        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", false);
+        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
+
+        service.activateTrainer("Anna.Smith", "pass");
+
+        assertTrue(existing.getUser().getIsActive());
+    }
+
+    @Test
+    void deactivateWhenAlreadyInactiveThrows() {
+        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", false);
+        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
+
+        assertThrows(IllegalStateException.class, () -> service.deactivateTrainer("Anna.Smith", "pass"));
+    }
+
+    @Test
+    void deactivateWhenActiveSetsInactive() {
+        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
+        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
+
+        service.deactivateTrainer("Anna.Smith", "pass");
+
+        assertFalse(existing.getUser().getIsActive());
     }
 }
