@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
@@ -46,5 +47,21 @@ class AuthenticationServiceTest {
     void authenticateThrowsWhenUserAbsent() {
         when(userDao.findByUsername("Ghost.User")).thenReturn(Optional.empty());
         assertThrows(AuthenticationException.class, () -> service.authenticate("Ghost.User", "secret"));
+    }
+
+    @Test
+    void changePasswordUpdatesUserWhenOldPasswordMatches() {
+        when(userDao.findByUsername("John.Doe")).thenReturn(Optional.of(userWithPassword("oldPass")));
+
+        service.changePassword("John.Doe", "oldPass", "newPass");
+
+        assertEquals("newPass", userDao.findByUsername("John.Doe").orElseThrow().getPassword());
+    }
+
+    @Test
+    void changePasswordThrowsWhenOldPasswordWrong() {
+        when(userDao.findByUsername("John.Doe")).thenReturn(Optional.of(userWithPassword("oldPass")));
+        assertThrows(AuthenticationException.class,
+                () -> service.changePassword("John.Doe", "wrong", "newPass"));
     }
 }

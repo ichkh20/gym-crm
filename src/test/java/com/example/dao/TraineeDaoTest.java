@@ -67,6 +67,14 @@ class TraineeDaoTest {
     }
 
     @Test
+    void existsByFirstAndLastNameReflectsPresence() {
+        traineeDao.create(newTrainee("Max", "Power", "Max.Power"));
+        assertTrue(traineeDao.existsByFirstAndLastName("Max", "Power"));
+        assertFalse(traineeDao.existsByFirstAndLastName("No", "Body"));
+    }
+
+
+    @Test
     void deleteRemovesTrainee() {
         Trainee saved = traineeDao.create(newTrainee("Del", "Ete", "Del.Ete"));
         traineeDao.delete(saved);

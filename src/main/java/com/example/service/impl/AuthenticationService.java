@@ -1,7 +1,9 @@
 package com.example.service.impl;
 
 import com.example.dao.UserDao;
+import com.example.entity.User;
 import com.example.exception.AuthenticationException;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,5 +26,14 @@ public class AuthenticationService {
             throw new AuthenticationException("Invalid username or password");
         }
         log.debug("Authenticated username={}", username);
+    }
+
+    @Transactional
+    public void changePassword(String username, String oldPassword, String newPassword) {
+        authenticate(username, oldPassword);
+        User user = userDao.findByUsername(username)
+                .orElseThrow(() -> new EntityNotFoundException("User not found: " + username));
+        user.setPassword(newPassword);
+        log.info("Password changed for username={}", username);
     }
 }

@@ -99,7 +99,7 @@ class TraineeServiceImplTest {
     @Test
     void updateCopiesFieldsOntoManagedTrainee() {
         Trainee existing = trainee("John", "Doe", "John.Doe", true);
-        when(traineeDao.findByUsername("John.Doe")).thenReturn(Optional.of(existing));
+        when(traineeDao.findByUsernameWithTrainers("John.Doe")).thenReturn(Optional.of(existing));
 
         Trainee updatedData = trainee("Johnny", "Doer", "ignored", false);
         updatedData.setAddress("New Street");
@@ -182,5 +182,23 @@ class TraineeServiceImplTest {
 
         verify(authenticationService).authenticate("John.Doe", "pass");
         assertEquals(1, result.size());
+    }
+
+    @Test
+    void getProfileFetchesTrainee() {
+        Trainee t = trainee("John", "Doe", "John.Doe", true);
+        when(traineeDao.findByUsernameWithTrainers("John.Doe")).thenReturn(Optional.of(t));
+
+        Trainee result = service.getTraineeProfile("John.Doe", "pass");
+
+        verify(authenticationService).authenticate("John.Doe", "pass");
+        assertSame(t, result);
+    }
+
+    @Test
+    void createThrowsWhenNameExistsAsTrainer() {
+        Trainee t = trainee("John", "Doe", null, false);
+        when(trainerDao.existsByFirstAndLastName("John", "Doe")).thenReturn(true);
+        assertThrows(IllegalStateException.class, () -> service.createTrainee(t));
     }
 }

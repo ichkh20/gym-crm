@@ -24,10 +24,34 @@ public class TrainerDao extends AbstractHibernateDao<Trainer> {
                 .uniqueResultOptional();
     }
 
+    public Optional<Trainer> findByUsernameWithTrainees(String username) {
+        log.debug("Finding trainer with trainees by username={}", username);
+        return session()
+                .createQuery(
+                        "select distinct t from Trainer t " +
+                                "join fetch t.user u " +
+                                "join fetch t.specialization " +
+                                "left join fetch t.trainees te " +
+                                "left join fetch te.user " +
+                                "where u.userName = :username", Trainer.class)
+                .setParameter("username", username)
+                .uniqueResultOptional();
+    }
+
     public boolean existsByUsername(String username) {
         Long count = session()
                 .createQuery("select count(t.id) from Trainer t where t.user.userName = :username", Long.class)
                 .setParameter("username", username)
+                .getSingleResult();
+        return count > 0;
+    }
+
+    public boolean existsByFirstAndLastName(String firstName, String lastName) {
+        Long count = session()
+                .createQuery("select count(t.id) from Trainer t " +
+                        "where t.user.firstName = :firstName and t.user.lastName = :lastName", Long.class)
+                .setParameter("firstName", firstName)
+                .setParameter("lastName", lastName)
                 .getSingleResult();
         return count > 0;
     }

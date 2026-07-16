@@ -30,6 +30,10 @@ public class TraineeServiceImpl implements TraineeService {
     @Transactional
     public Trainee createTrainee(Trainee trainee) {
         ValidationUtils.validateUser(trainee.getUser());
+        if (trainerDao.existsByFirstAndLastName(
+                trainee.getUser().getFirstName(), trainee.getUser().getLastName())) {
+            throw new IllegalStateException("A trainer is already registered with this name");
+        }
         userCredentialsGenerator.assignCredentials(trainee.getUser());
         traineeDao.create(trainee);
         log.info("Created trainee username={}", trainee.getUser().getUserName());
@@ -46,11 +50,20 @@ public class TraineeServiceImpl implements TraineeService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Trainee getTraineeProfile(String username, String password) {
+        authenticationService.authenticate(username, password);
+        log.debug("Selecting trainee profile by username={}", username);
+        return traineeDao.findByUsernameWithTrainers(username)
+                .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
+    }
+
+    @Override
     @Transactional
     public Trainee updateTrainee(String username, String password, Trainee updatedData) {
         authenticationService.authenticate(username, password);
         ValidationUtils.validateUser(updatedData.getUser());
-        Trainee trainee = traineeDao.findByUsername(username)
+        Trainee trainee = traineeDao.findByUsernameWithTrainers(username)
                 .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
         trainee.getUser().setFirstName(updatedData.getUser().getFirstName());
         trainee.getUser().setLastName(updatedData.getUser().getLastName());

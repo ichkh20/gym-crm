@@ -1,5 +1,6 @@
 package com.example.service.impl;
 
+import com.example.dao.TraineeDao;
 import com.example.dao.TrainerDao;
 import com.example.entity.Trainer;
 import com.example.entity.TrainingType;
@@ -26,6 +27,8 @@ class TrainerServiceImplTest {
 
     @Mock
     private TrainerDao trainerDao;
+    @Mock
+    private TraineeDao traineeDao;
     @Mock
     private UserCredentialsGenerator userCredentialsGenerator;
     @Mock
@@ -82,19 +85,16 @@ class TrainerServiceImplTest {
     }
 
     @Test
-    void updateCopiesFieldsAndSpecialization() {
+    void updateCopiesFields() {
         Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
-        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
+        when(trainerDao.findByUsernameWithTrainees("Anna.Smith")).thenReturn(Optional.of(existing));
 
         Trainer updatedData = trainer("Annie", "Smithson", "ignored", false);
-        TrainingType newSpec = new TrainingType();
-        newSpec.setTypeName("Yoga");
-        updatedData.setSpecialization(newSpec);
 
         Trainer result = service.updateTrainer("Anna.Smith", "pass", updatedData);
 
         assertEquals("Annie", result.getUser().getFirstName());
-        assertSame(newSpec, result.getSpecialization());
+        assertEquals("Smithson", result.getUser().getLastName());
     }
 
     @Test
@@ -133,5 +133,24 @@ class TrainerServiceImplTest {
         service.deactivateTrainer("Anna.Smith", "pass");
 
         assertFalse(existing.getUser().getIsActive());
+    }
+
+    @Test
+    void getProfileFetchesTrainer() {
+        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
+        when(trainerDao.findByUsernameWithTrainees("Anna.Smith")).thenReturn(Optional.of(existing));
+
+        Trainer result = service.getTrainerProfile("Anna.Smith", "pass");
+
+        verify(authenticationService).authenticate("Anna.Smith", "pass");
+        assertSame(existing, result);
+    }
+
+    @Test
+    void createThrowsWhenNameExistsAsTrainee() {
+        Trainer t = trainer("Anna", "Smith", null, false);
+        t.setSpecialization(new TrainingType());
+        when(traineeDao.existsByFirstAndLastName("Anna", "Smith")).thenReturn(true);
+        assertThrows(IllegalStateException.class, () -> service.createTrainer(t));
     }
 }

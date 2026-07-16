@@ -1,5 +1,6 @@
 package com.example.service.impl;
 
+import com.example.dao.TraineeDao;
 import com.example.dao.TrainerDao;
 import com.example.entity.Trainer;
 import com.example.service.TrainerService;
@@ -17,6 +18,7 @@ import org.springframework.util.Assert;
 public class TrainerServiceImpl implements TrainerService {
 
     private final TrainerDao trainerDao;
+    private final TraineeDao traineeDao;
     private final UserCredentialsGenerator userCredentialsGenerator;
     private final AuthenticationService authenticationService;
 
@@ -25,10 +27,23 @@ public class TrainerServiceImpl implements TrainerService {
     public Trainer createTrainer(Trainer trainer) {
         ValidationUtils.validateUser(trainer.getUser());
         Assert.notNull(trainer.getSpecialization(), "Specialization is required");
+        if (traineeDao.existsByFirstAndLastName(
+                trainer.getUser().getFirstName(), trainer.getUser().getLastName())) {
+            throw new IllegalStateException("A trainee is already registered with this name");
+        }
         userCredentialsGenerator.assignCredentials(trainer.getUser());
         trainerDao.create(trainer);
         log.info("Created trainer username={}", trainer.getUser().getUserName());
         return trainer;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Trainer getTrainerProfile(String username, String password) {
+        authenticationService.authenticate(username, password);
+        log.debug("Selecting trainer profile by username={}", username);
+        return trainerDao.findByUsernameWithTrainees(username)
+                .orElseThrow(() -> new EntityNotFoundException("Trainer not found: " + username));
     }
 
     @Override
@@ -45,13 +60,11 @@ public class TrainerServiceImpl implements TrainerService {
     public Trainer updateTrainer(String username, String password, Trainer updatedData) {
         authenticationService.authenticate(username, password);
         ValidationUtils.validateUser(updatedData.getUser());
-        Assert.notNull(updatedData.getSpecialization(), "Specialization is required");
-        Trainer trainer = trainerDao.findByUsername(username)
+        Trainer trainer = trainerDao.findByUsernameWithTrainees(username)
                 .orElseThrow(() -> new EntityNotFoundException("Trainer not found: " + username));
         trainer.getUser().setFirstName(updatedData.getUser().getFirstName());
         trainer.getUser().setLastName(updatedData.getUser().getLastName());
         trainer.getUser().setIsActive(updatedData.getUser().getIsActive());
-        trainer.setSpecialization(updatedData.getSpecialization());
         log.info("Updated trainer username={}", username);
         return trainer;
     }

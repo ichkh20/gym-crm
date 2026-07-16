@@ -8,6 +8,8 @@ public interface TrainerService {
 
     Trainer getTrainerByUsername(String username, String password);
 
+    Trainer getTrainerProfile(String username, String password);
+
     Trainer updateTrainer(String username, String password, Trainer updatedData);
 
     void changeTrainerPassword(String username, String password, String newPassword);

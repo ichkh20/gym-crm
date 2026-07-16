@@ -71,6 +71,14 @@ class TrainerDaoTest {
     }
 
     @Test
+    void existsByFirstAndLastNameReflectsPresence() {
+        trainerDao.create(newTrainer("Anna", "Smith", "Anna.Smith", true, persistType("Cardio")));
+        assertTrue(trainerDao.existsByFirstAndLastName("Anna", "Smith"));
+        assertTrue(!trainerDao.existsByFirstAndLastName("No", "One"));
+    }
+
+
+    @Test
     void findUnassignedReturnsActiveTrainersNotInRoster() {
         TrainingType type = persistType("Cardio");
         Trainer assigned = trainerDao.create(newTrainer("Anna", "Smith", "Anna.Smith", true, type));

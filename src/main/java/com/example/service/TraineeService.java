@@ -11,6 +11,8 @@ public interface TraineeService {
 
     Trainee getTraineeByUsername(String username, String password);
 
+    Trainee getTraineeProfile(String username, String password);
+
     Trainee updateTrainee(String username, String password, Trainee updatedData);
 
     Trainee updateTrainerList(String username, String password, List<String> trainerUsernames);
