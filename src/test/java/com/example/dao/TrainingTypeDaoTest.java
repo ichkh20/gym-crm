@@ -2,7 +2,8 @@ package com.example.dao;
 
 import com.example.config.TestPersistenceConfig;
 import com.example.entity.TrainingType;
-import org.hibernate.SessionFactory;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -16,14 +17,14 @@ class TrainingTypeDaoTest {
 
     @Autowired
     private TrainingTypeDao trainingTypeDao;
-    @Autowired
-    private SessionFactory sessionFactory;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Test
     void findAllReturnsPersistedTypes() {
         TrainingType type = new TrainingType();
         type.setTypeName("Cardio");
-        sessionFactory.getCurrentSession().persist(type);
+        entityManager.persist(type);
 
         assertFalse(trainingTypeDao.findAll().isEmpty());
     }

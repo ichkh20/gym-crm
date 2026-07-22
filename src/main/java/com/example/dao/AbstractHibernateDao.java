@@ -1,22 +1,24 @@
 package com.example.dao;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Session;
-import org.hibernate.SessionFactory;
 
 @Slf4j
 public abstract class AbstractHibernateDao<T> {
 
-    private final SessionFactory sessionFactory;
+    @PersistenceContext
+    private EntityManager entityManager;
+
     private final Class<T> entityType;
 
-    protected AbstractHibernateDao(SessionFactory sessionFactory, Class<T> entityType) {
-        this.sessionFactory = sessionFactory;
+    protected AbstractHibernateDao(Class<T> entityType) {
         this.entityType = entityType;
     }
 
     protected Session session() {
-        return sessionFactory.getCurrentSession();
+        return entityManager.unwrap(Session.class);
     }
 
     public T create(T entity) {

@@ -5,7 +5,8 @@ import com.example.entity.Trainee;
 import com.example.entity.Trainer;
 import com.example.entity.TrainingType;
 import com.example.entity.User;
-import org.hibernate.SessionFactory;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -24,13 +25,13 @@ class TrainerDaoTest {
     private TrainerDao trainerDao;
     @Autowired
     private TraineeDao traineeDao;
-    @Autowired
-    private SessionFactory sessionFactory;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private TrainingType persistType(String name) {
         TrainingType type = new TrainingType();
         type.setTypeName(name);
-        sessionFactory.getCurrentSession().persist(type);
+        entityManager.persist(type);
         return type;
     }
 

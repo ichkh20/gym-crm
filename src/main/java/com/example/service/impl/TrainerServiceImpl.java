@@ -3,6 +3,7 @@ package com.example.service.impl;
 import com.example.dao.TraineeDao;
 import com.example.dao.TrainerDao;
 import com.example.entity.Trainer;
+import com.example.metrics.GymMetrics;
 import com.example.service.TrainerService;
 import com.example.util.ValidationUtils;
 import jakarta.persistence.EntityNotFoundException;
@@ -21,6 +22,7 @@ public class TrainerServiceImpl implements TrainerService {
     private final TraineeDao traineeDao;
     private final UserCredentialsGenerator userCredentialsGenerator;
     private final AuthenticationService authenticationService;
+    private final GymMetrics gymMetrics;
 
     @Override
     @Transactional
@@ -33,6 +35,7 @@ public class TrainerServiceImpl implements TrainerService {
         }
         userCredentialsGenerator.assignCredentials(trainer.getUser());
         trainerDao.create(trainer);
+        gymMetrics.trainerRegistered();
         log.info("Created trainer username={}", trainer.getUser().getUserName());
         return trainer;
     }

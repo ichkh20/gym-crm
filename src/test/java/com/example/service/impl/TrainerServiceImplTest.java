@@ -9,6 +9,7 @@ import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import com.example.metrics.GymMetrics;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -33,6 +34,8 @@ class TrainerServiceImplTest {
     private UserCredentialsGenerator userCredentialsGenerator;
     @Mock
     private AuthenticationService authenticationService;
+    @Mock
+    private GymMetrics gymMetrics;
     @InjectMocks
     private TrainerServiceImpl service;
 

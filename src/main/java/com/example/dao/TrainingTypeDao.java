@@ -2,7 +2,6 @@ package com.example.dao;
 
 import com.example.entity.TrainingType;
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -11,8 +10,8 @@ import java.util.List;
 @Slf4j
 public class TrainingTypeDao extends AbstractHibernateDao<TrainingType> {
 
-    public TrainingTypeDao(SessionFactory sessionFactory) {
-        super(sessionFactory, TrainingType.class);
+    public TrainingTypeDao() {
+        super(TrainingType.class);
     }
 
     public List<TrainingType> findAll() {

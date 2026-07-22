@@ -2,7 +2,6 @@ package com.example.dao;
 
 import com.example.entity.Trainee;
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
@@ -11,8 +10,8 @@ import java.util.Optional;
 @Slf4j
 public class TraineeDao extends AbstractHibernateDao<Trainee> {
 
-    public TraineeDao(SessionFactory sessionFactory) {
-        super(sessionFactory, Trainee.class);
+    public TraineeDao() {
+        super(Trainee.class);
     }
 
     public Optional<Trainee> findByUsername(String username) {
@@ -43,6 +42,12 @@ public class TraineeDao extends AbstractHibernateDao<Trainee> {
                 .setParameter("username", username)
                 .getSingleResult();
         return count > 0;
+    }
+
+    public long count() {
+        return session()
+                .createQuery("select count(t.id) from Trainee t", Long.class)
+                .getSingleResult();
     }
 
     public boolean existsByFirstAndLastName(String firstName, String lastName) {

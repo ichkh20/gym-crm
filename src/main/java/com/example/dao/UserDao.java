@@ -2,7 +2,6 @@ package com.example.dao;
 
 import com.example.entity.User;
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
@@ -11,8 +10,8 @@ import java.util.Optional;
 @Slf4j
 public class UserDao extends AbstractHibernateDao<User> {
 
-    public UserDao(SessionFactory sessionFactory) {
-        super(sessionFactory, User.class);
+    public UserDao() {
+        super(User.class);
     }
 
     public Optional<User> findByUsername(String username) {

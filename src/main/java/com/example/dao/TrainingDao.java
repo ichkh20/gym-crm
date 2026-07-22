@@ -12,7 +12,6 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Session;
-import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -23,8 +22,8 @@ import java.util.List;
 @Slf4j
 public class TrainingDao extends AbstractHibernateDao<Training> {
 
-    public TrainingDao(SessionFactory sessionFactory) {
-        super(sessionFactory, Training.class);
+    public TrainingDao() {
+        super(Training.class);
     }
 
     public List<Training> findTraineeTrainings(String traineeUsername, LocalDate fromDate, LocalDate toDate,

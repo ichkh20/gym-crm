@@ -3,8 +3,8 @@ package com.example.dao;
 import com.example.config.TestPersistenceConfig;
 import com.example.entity.Trainee;
 import com.example.entity.User;
-import org.hibernate.Session;
-import org.hibernate.SessionFactory;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -23,8 +23,8 @@ class TraineeDaoTest {
 
     @Autowired
     private TraineeDao traineeDao;
-    @Autowired
-    private SessionFactory sessionFactory;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private Trainee newTrainee(String firstName, String lastName, String username) {
         User user = new User();
@@ -84,15 +84,14 @@ class TraineeDaoTest {
     @Test
     void dirtyCheckingPersistsFieldChangeWithoutExplicitUpdate() {
         traineeDao.create(newTrainee("John", "Doe", "John.Doe"));
-        Session session = sessionFactory.getCurrentSession();
-        session.flush();
-        session.clear();
+        entityManager.flush();
+        entityManager.clear();
 
         Trainee managed = traineeDao.findByUsername("John.Doe").orElseThrow();
         managed.getUser().setPassword("changedByDirtyChecking");
         managed.setAddress("Changed Address");
-        session.flush();
-        session.clear();
+        entityManager.flush();
+        entityManager.clear();
 
         Trainee reloaded = traineeDao.findByUsername("John.Doe").orElseThrow();
         assertEquals("changedByDirtyChecking", reloaded.getUser().getPassword());

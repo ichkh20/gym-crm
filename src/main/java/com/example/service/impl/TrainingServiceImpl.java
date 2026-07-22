@@ -6,6 +6,7 @@ import com.example.dao.TrainingDao;
 import com.example.entity.Trainee;
 import com.example.entity.Trainer;
 import com.example.entity.Training;
+import com.example.metrics.GymMetrics;
 import com.example.service.TrainingService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class TrainingServiceImpl implements TrainingService {
     private final TraineeDao traineeDao;
     private final TrainerDao trainerDao;
     private final AuthenticationService authenticationService;
+    private final GymMetrics gymMetrics;
 
     @Override
     @Transactional
@@ -50,6 +52,7 @@ public class TrainingServiceImpl implements TrainingService {
         training.setType(trainer.getSpecialization());
 
         trainingDao.create(training);
+        gymMetrics.trainingAdded();
         log.info("Added training name={} traineeUsername={} trainerUsername={}",
                 trainingName, traineeUsername, trainerUsername);
         return training;
