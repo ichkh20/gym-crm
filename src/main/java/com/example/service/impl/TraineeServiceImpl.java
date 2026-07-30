@@ -5,6 +5,7 @@ import com.example.dao.TrainerDao;
 import com.example.entity.Trainee;
 import com.example.entity.Trainer;
 import com.example.metrics.GymMetrics;
+import com.example.service.RegistrationResult;
 import com.example.service.TraineeService;
 import com.example.util.ValidationUtils;
 import jakarta.persistence.EntityNotFoundException;
@@ -25,37 +26,26 @@ public class TraineeServiceImpl implements TraineeService {
     private final TraineeDao traineeDao;
     private final TrainerDao trainerDao;
     private final UserCredentialsGenerator userCredentialsGenerator;
-    private final AuthenticationService authenticationService;
     private final GymMetrics gymMetrics;
 
     @Override
     @Transactional
-    public Trainee createTrainee(Trainee trainee) {
+    public RegistrationResult<Trainee> createTrainee(Trainee trainee) {
         ValidationUtils.validateUser(trainee.getUser());
         if (trainerDao.existsByFirstAndLastName(
                 trainee.getUser().getFirstName(), trainee.getUser().getLastName())) {
             throw new IllegalStateException("A trainer is already registered with this name");
         }
-        userCredentialsGenerator.assignCredentials(trainee.getUser());
+        String rawPassword = userCredentialsGenerator.assignCredentials(trainee.getUser());
         traineeDao.create(trainee);
         gymMetrics.traineeRegistered();
         log.info("Created trainee username={}", trainee.getUser().getUserName());
-        return trainee;
+        return new RegistrationResult<>(trainee, rawPassword);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Trainee getTraineeByUsername(String username, String password) {
-        authenticationService.authenticate(username, password);
-        log.debug("Selecting trainee by username={}", username);
-        return traineeDao.findByUsername(username)
-                .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Trainee getTraineeProfile(String username, String password) {
-        authenticationService.authenticate(username, password);
+    public Trainee getTraineeProfile(String username) {
         log.debug("Selecting trainee profile by username={}", username);
         return traineeDao.findByUsernameWithTrainers(username)
                 .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
@@ -63,8 +53,7 @@ public class TraineeServiceImpl implements TraineeService {
 
     @Override
     @Transactional
-    public Trainee updateTrainee(String username, String password, Trainee updatedData) {
-        authenticationService.authenticate(username, password);
+    public Trainee updateTrainee(String username, Trainee updatedData) {
         ValidationUtils.validateUser(updatedData.getUser());
         Trainee trainee = traineeDao.findByUsernameWithTrainers(username)
                 .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
@@ -79,9 +68,7 @@ public class TraineeServiceImpl implements TraineeService {
 
     @Override
     @Transactional
-    public Trainee updateTrainerList(String username, String password, List<String> trainerUsernames) {
-        authenticationService.authenticate(username, password);
-
+    public Trainee updateTrainerList(String username, List<String> trainerUsernames) {
         Trainee trainee = traineeDao.findByUsername(username)
                 .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
 
@@ -98,45 +85,32 @@ public class TraineeServiceImpl implements TraineeService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Trainer> getUnassignedTrainers(String username, String password) {
-        authenticationService.authenticate(username, password);
+    public List<Trainer> getUnassignedTrainers(String username) {
         return trainerDao.findUnassignedByTraineeUsername(username);
     }
 
     @Override
     @Transactional
-    public void changeTraineePassword(String username, String password, String newPassword) {
-        authenticationService.authenticate(username, password);
-        Trainee trainee = traineeDao.findByUsername(username)
-                .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
-        trainee.getUser().setPassword(newPassword);
-        log.info("Password changed for trainee username={}", username);
+    public void activateTrainee(String username) {
+        setActiveStatus(username, true);
     }
 
     @Override
     @Transactional
-    public void activateTrainee(String username, String password) {
-        setActiveStatus(username, password, true);
+    public void deactivateTrainee(String username) {
+        setActiveStatus(username, false);
     }
 
     @Override
     @Transactional
-    public void deactivateTrainee(String username, String password) {
-        setActiveStatus(username, password, false);
-    }
-
-    @Override
-    @Transactional
-    public void deleteTrainee(String username, String password) {
-        authenticationService.authenticate(username, password);
+    public void deleteTrainee(String username) {
         Trainee trainee = traineeDao.findByUsername(username)
                 .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
         traineeDao.delete(trainee);
         log.info("Deleted trainee username={}", username);
     }
 
-    private void setActiveStatus(String username, String password, boolean activeStatus) {
-        authenticationService.authenticate(username, password);
+    private void setActiveStatus(String username, boolean activeStatus) {
         Trainee trainee = traineeDao.findByUsername(username)
                 .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
         if (Boolean.valueOf(activeStatus).equals(trainee.getUser().getIsActive())) {

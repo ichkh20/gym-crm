@@ -10,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.function.Predicate;
 
@@ -30,22 +31,26 @@ class UserCredentialsGeneratorTest {
     private UsernameGenerator usernameGenerator;
     @Mock
     private PasswordGenerator passwordGenerator;
+    @Mock
+    private PasswordEncoder passwordEncoder;
     @InjectMocks
     private UserCredentialsGenerator generator;
 
     @Test
-    void assignCredentialsSetsUsernamePasswordAndActive() {
+    void assignCredentialsSetsUsernameHashedPasswordAndActive() {
         User user = new User();
         user.setFirstName("John");
         user.setLastName("Doe");
 
         when(usernameGenerator.generate(eq("John"), eq("Doe"), any())).thenReturn("John.Doe");
         when(passwordGenerator.generate()).thenReturn("Abcd123456");
+        when(passwordEncoder.encode("Abcd123456")).thenReturn("hashed");
 
-        generator.assignCredentials(user);
+        String rawPassword = generator.assignCredentials(user);
 
         assertEquals("John.Doe", user.getUserName());
-        assertEquals("Abcd123456", user.getPassword());
+        assertEquals("Abcd123456", rawPassword);
+        assertEquals("hashed", user.getPassword());
         assertTrue(user.getIsActive());
     }
 

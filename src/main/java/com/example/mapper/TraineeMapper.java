@@ -1,6 +1,7 @@
 package com.example.mapper;
 
 import com.example.dto.RegistrationResponse;
+import com.example.service.RegistrationResult;
 import com.example.dto.TraineeProfileResponse;
 import com.example.dto.TraineeRegistrationRequest;
 import com.example.dto.TrainerSummary;
@@ -39,10 +40,11 @@ public class TraineeMapper {
         return trainee;
     }
 
-    public RegistrationResponse toRegistrationResponse(Trainee trainee) {
+    public RegistrationResponse toRegistrationResponse(RegistrationResult<Trainee> result, String token) {
         return new RegistrationResponse(
-                trainee.getUser().getUserName(),
-                trainee.getUser().getPassword());
+                result.entity().getUser().getUserName(),
+                result.rawPassword(),
+                token);
     }
 
     public TraineeProfileResponse toProfileResponse(Trainee trainee) {

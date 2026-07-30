@@ -37,8 +37,6 @@ class TrainingServiceImplTest {
     @Mock
     private TrainerDao trainerDao;
     @Mock
-    private AuthenticationService authenticationService;
-    @Mock
     private GymMetrics gymMetrics;
     @InjectMocks
     private TrainingServiceImpl service;
@@ -70,10 +68,9 @@ class TrainingServiceImplTest {
         when(traineeDao.findByUsername("John.Doe")).thenReturn(Optional.of(trainee));
         when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(trainer));
 
-        Training result = service.addTraining("John.Doe", "pass", "Anna.Smith",
+        Training result = service.addTraining("John.Doe", "Anna.Smith",
                 "Morning", LocalDate.of(2026, 1, 1), 60L);
 
-        verify(authenticationService).authenticate("John.Doe", "pass");
         verify(trainingDao).create(any(Training.class));
         assertSame(trainee, result.getTrainee());
         assertSame(trainer, result.getTrainer());
@@ -85,34 +82,32 @@ class TrainingServiceImplTest {
     void addTrainingThrowsWhenTraineeAbsent() {
         when(traineeDao.findByUsername("Ghost.User")).thenReturn(Optional.empty());
         assertThrows(EntityNotFoundException.class, () -> service.addTraining(
-                "Ghost.User", "pass", "Anna.Smith", "Morning", LocalDate.now(), 60L));
+                "Ghost.User", "Anna.Smith", "Morning", LocalDate.now(), 60L));
     }
 
     @Test
     void addTrainingThrowsWhenNameBlank() {
         assertThrows(IllegalArgumentException.class, () -> service.addTraining(
-                "John.Doe", "pass", "Anna.Smith", "", LocalDate.now(), 60L));
+                "John.Doe", "Anna.Smith", "", LocalDate.now(), 60L));
     }
 
     @Test
-    void getTraineeTrainingsAuthenticatesAndDelegates() {
+    void getTraineeTrainingsDelegates() {
         when(trainingDao.findTraineeTrainings("John.Doe", null, null, null, null))
                 .thenReturn(List.of(new Training()));
 
-        List<Training> result = service.getTraineeTrainings("John.Doe", "pass", null, null, null, null);
+        List<Training> result = service.getTraineeTrainings("John.Doe", null, null, null, null);
 
-        verify(authenticationService).authenticate("John.Doe", "pass");
         assertEquals(1, result.size());
     }
 
     @Test
-    void getTrainerTrainingsAuthenticatesAndDelegates() {
+    void getTrainerTrainingsDelegates() {
         when(trainingDao.findTrainerTrainings("Anna.Smith", null, null, null))
                 .thenReturn(List.of(new Training(), new Training()));
 
-        List<Training> result = service.getTrainerTrainings("Anna.Smith", "pass", null, null, null);
+        List<Training> result = service.getTrainerTrainings("Anna.Smith", null, null, null);
 
-        verify(authenticationService).authenticate("Anna.Smith", "pass");
         assertEquals(2, result.size());
     }
 }

@@ -8,4 +8,5 @@ import lombok.RequiredArgsConstructor;
 public class RegistrationResponse {
     private final String username;
     private final String password;
+    private final String token;
 }

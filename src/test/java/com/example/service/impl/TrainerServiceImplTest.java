@@ -2,6 +2,7 @@ package com.example.service.impl;
 
 import com.example.dao.TraineeDao;
 import com.example.dao.TrainerDao;
+import com.example.service.RegistrationResult;
 import com.example.entity.Trainer;
 import com.example.entity.TrainingType;
 import com.example.entity.User;
@@ -33,8 +34,6 @@ class TrainerServiceImplTest {
     @Mock
     private UserCredentialsGenerator userCredentialsGenerator;
     @Mock
-    private AuthenticationService authenticationService;
-    @Mock
     private GymMetrics gymMetrics;
     @InjectMocks
     private TrainerServiceImpl service;
@@ -55,12 +54,14 @@ class TrainerServiceImplTest {
     void createAssignsCredentialsAndPersists() {
         Trainer t = trainer("Anna", "Smith", null, false);
         t.setSpecialization(new TrainingType());
+        when(userCredentialsGenerator.assignCredentials(t.getUser())).thenReturn("rawPass");
 
-        Trainer result = service.createTrainer(t);
+        RegistrationResult<Trainer> result = service.createTrainer(t);
 
         verify(userCredentialsGenerator).assignCredentials(t.getUser());
         verify(trainerDao).create(t);
-        assertSame(t, result);
+        assertSame(t, result.entity());
+        assertEquals("rawPass", result.rawPassword());
     }
 
     @Test
@@ -70,21 +71,27 @@ class TrainerServiceImplTest {
     }
 
     @Test
-    void getByUsernameAuthenticatesAndReturns() {
-        Trainer t = trainer("Anna", "Smith", "Anna.Smith", true);
-        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(t));
-
-        Trainer result = service.getTrainerByUsername("Anna.Smith", "pass");
-
-        verify(authenticationService).authenticate("Anna.Smith", "pass");
-        assertSame(t, result);
+    void createThrowsWhenNameExistsAsTrainee() {
+        Trainer t = trainer("Anna", "Smith", null, false);
+        t.setSpecialization(new TrainingType());
+        when(traineeDao.existsByFirstAndLastName("Anna", "Smith")).thenReturn(true);
+        assertThrows(IllegalStateException.class, () -> service.createTrainer(t));
     }
 
     @Test
-    void getByUsernameThrowsWhenAbsent() {
-        when(trainerDao.findByUsername("Ghost.User")).thenReturn(Optional.empty());
-        assertThrows(EntityNotFoundException.class,
-                () -> service.getTrainerByUsername("Ghost.User", "pass"));
+    void getProfileFetchesTrainer() {
+        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
+        when(trainerDao.findByUsernameWithTrainees("Anna.Smith")).thenReturn(Optional.of(existing));
+
+        Trainer result = service.getTrainerProfile("Anna.Smith");
+
+        assertSame(existing, result);
+    }
+
+    @Test
+    void getProfileThrowsWhenAbsent() {
+        when(trainerDao.findByUsernameWithTrainees("Ghost.User")).thenReturn(Optional.empty());
+        assertThrows(EntityNotFoundException.class, () -> service.getTrainerProfile("Ghost.User"));
     }
 
     @Test
@@ -94,20 +101,10 @@ class TrainerServiceImplTest {
 
         Trainer updatedData = trainer("Annie", "Smithson", "ignored", false);
 
-        Trainer result = service.updateTrainer("Anna.Smith", "pass", updatedData);
+        Trainer result = service.updateTrainer("Anna.Smith", updatedData);
 
         assertEquals("Annie", result.getUser().getFirstName());
         assertEquals("Smithson", result.getUser().getLastName());
-    }
-
-    @Test
-    void changePasswordSetsNewPassword() {
-        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
-        when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
-
-        service.changeTrainerPassword("Anna.Smith", "pass", "newSecret");
-
-        assertEquals("newSecret", existing.getUser().getPassword());
     }
 
     @Test
@@ -115,7 +112,7 @@ class TrainerServiceImplTest {
         Trainer existing = trainer("Anna", "Smith", "Anna.Smith", false);
         when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
 
-        service.activateTrainer("Anna.Smith", "pass");
+        service.activateTrainer("Anna.Smith");
 
         assertTrue(existing.getUser().getIsActive());
     }
@@ -125,7 +122,7 @@ class TrainerServiceImplTest {
         Trainer existing = trainer("Anna", "Smith", "Anna.Smith", false);
         when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
 
-        assertThrows(IllegalStateException.class, () -> service.deactivateTrainer("Anna.Smith", "pass"));
+        assertThrows(IllegalStateException.class, () -> service.deactivateTrainer("Anna.Smith"));
     }
 
     @Test
@@ -133,27 +130,8 @@ class TrainerServiceImplTest {
         Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
         when(trainerDao.findByUsername("Anna.Smith")).thenReturn(Optional.of(existing));
 
-        service.deactivateTrainer("Anna.Smith", "pass");
+        service.deactivateTrainer("Anna.Smith");
 
         assertFalse(existing.getUser().getIsActive());
-    }
-
-    @Test
-    void getProfileFetchesTrainer() {
-        Trainer existing = trainer("Anna", "Smith", "Anna.Smith", true);
-        when(trainerDao.findByUsernameWithTrainees("Anna.Smith")).thenReturn(Optional.of(existing));
-
-        Trainer result = service.getTrainerProfile("Anna.Smith", "pass");
-
-        verify(authenticationService).authenticate("Anna.Smith", "pass");
-        assertSame(existing, result);
-    }
-
-    @Test
-    void createThrowsWhenNameExistsAsTrainee() {
-        Trainer t = trainer("Anna", "Smith", null, false);
-        t.setSpecialization(new TrainingType());
-        when(traineeDao.existsByFirstAndLastName("Anna", "Smith")).thenReturn(true);
-        assertThrows(IllegalStateException.class, () -> service.createTrainer(t));
     }
 }

@@ -7,7 +7,8 @@ import com.example.entity.User;
 import com.example.exception.GlobalExceptionHandler;
 import com.example.mapper.TrainerMapper;
 import com.example.mapper.TrainingMapper;
-import com.example.security.CredentialsArgumentResolver;
+import com.example.security.JwtService;
+import com.example.service.RegistrationResult;
 import com.example.service.TrainerService;
 import com.example.service.TrainingService;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,8 +18,6 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
-
-import java.util.Base64;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,9 +38,10 @@ class TrainerControllerTest {
     private TrainerService trainerService;
     @Mock
     private TrainingService trainingService;
+    @Mock
+    private JwtService jwtService;
 
     private MockMvc mockMvc;
-    private final String auth = "Basic " + Base64.getEncoder().encodeToString("Anna.Smith:pass".getBytes());
 
     @BeforeEach
     void setUp() {
@@ -49,9 +49,8 @@ class TrainerControllerTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         TrainerController controller = new TrainerController(
-                trainerService, new TrainerMapper(), trainingService, new TrainingMapper());
+                trainerService, new TrainerMapper(), trainingService, new TrainingMapper(), jwtService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setCustomArgumentResolvers(new CredentialsArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .build();
@@ -82,13 +81,14 @@ class TrainerControllerTest {
     @Test
     void registerReturns201() throws Exception {
         Trainer created = trainerWithTrainee();
-        created.getUser().setPassword("pass");
-        when(trainerService.createTrainer(any())).thenReturn(created);
+        when(trainerService.createTrainer(any())).thenReturn(new RegistrationResult<>(created, "pass"));
+        when(jwtService.generateToken("Anna.Smith")).thenReturn("tok");
 
         mockMvc.perform(post("/api/trainers").contentType("application/json")
                         .content("{\"firstName\":\"Anna\",\"lastName\":\"Smith\",\"specialization\":1}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.username").value("Anna.Smith"));
+                .andExpect(jsonPath("$.username").value("Anna.Smith"))
+                .andExpect(jsonPath("$.token").value("tok"));
     }
 
     @Test
@@ -100,9 +100,9 @@ class TrainerControllerTest {
 
     @Test
     void getProfileReturns200WithTrainees() throws Exception {
-        when(trainerService.getTrainerProfile(eq("Anna.Smith"), any())).thenReturn(trainerWithTrainee());
+        when(trainerService.getTrainerProfile("Anna.Smith")).thenReturn(trainerWithTrainee());
 
-        mockMvc.perform(get("/api/trainers/Anna.Smith").header("Authorization", auth))
+        mockMvc.perform(get("/api/trainers/Anna.Smith"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.specialization").value("Yoga"))
                 .andExpect(jsonPath("$.trainees[0].username").value("John.Doe"));
@@ -110,9 +110,9 @@ class TrainerControllerTest {
 
     @Test
     void updateProfileReturns200() throws Exception {
-        when(trainerService.updateTrainer(eq("Anna.Smith"), any(), any())).thenReturn(trainerWithTrainee());
+        when(trainerService.updateTrainer(eq("Anna.Smith"), any())).thenReturn(trainerWithTrainee());
 
-        mockMvc.perform(put("/api/trainers/Anna.Smith").header("Authorization", auth)
+        mockMvc.perform(put("/api/trainers/Anna.Smith")
                         .contentType("application/json")
                         .content("{\"firstName\":\"Anna\",\"lastName\":\"Smith\",\"isActive\":true}"))
                 .andExpect(status().isOk())
@@ -134,10 +134,10 @@ class TrainerControllerTest {
         Trainee trainee = new Trainee();
         trainee.setUser(traineeUser);
         t.setTrainee(trainee);
-        when(trainingService.getTrainerTrainings(eq("Anna.Smith"), any(), any(), any(), any()))
+        when(trainingService.getTrainerTrainings(eq("Anna.Smith"), any(), any(), any()))
                 .thenReturn(List.of(t));
 
-        mockMvc.perform(get("/api/trainers/Anna.Smith/trainings").header("Authorization", auth))
+        mockMvc.perform(get("/api/trainers/Anna.Smith/trainings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].trainingName").value("Cardio Blast"))
                 .andExpect(jsonPath("$[0].traineeName").value("John"));

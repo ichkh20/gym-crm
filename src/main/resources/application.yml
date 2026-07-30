@@ -22,3 +22,7 @@ management:
   endpoint:
     health:
       show-details: always
+
+jwt:
+  secret: ${JWT_SECRET:afLUfy5/Z+BfGcyDNlwe63lV26ZWvjGgXk3bE6H8nnQ=}
+  expiration-ms: ${JWT_EXPIRATION_MS:3600000}

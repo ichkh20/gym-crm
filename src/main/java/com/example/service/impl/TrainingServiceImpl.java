@@ -26,14 +26,12 @@ public class TrainingServiceImpl implements TrainingService {
     private final TrainingDao trainingDao;
     private final TraineeDao traineeDao;
     private final TrainerDao trainerDao;
-    private final AuthenticationService authenticationService;
     private final GymMetrics gymMetrics;
 
     @Override
     @Transactional
-    public Training addTraining(String traineeUsername, String password, String trainerUsername,
+    public Training addTraining(String traineeUsername, String trainerUsername,
                                 String trainingName, LocalDate date, Long duration) {
-        authenticationService.authenticate(traineeUsername, password);
         Assert.hasText(trainingName, "Training name is required");
         Assert.notNull(date, "Training date is required");
         Assert.notNull(duration, "Training duration is required");
@@ -60,20 +58,18 @@ public class TrainingServiceImpl implements TrainingService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Training> getTraineeTrainings(String traineeUsername, String password,
+    public List<Training> getTraineeTrainings(String traineeUsername,
                                               LocalDate fromDate, LocalDate toDate,
                                               String trainerFirstName, String trainingTypeName) {
-        authenticationService.authenticate(traineeUsername, password);
         return trainingDao.findTraineeTrainings(traineeUsername, fromDate, toDate,
                 trainerFirstName, trainingTypeName);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Training> getTrainerTrainings(String trainerUsername, String password,
+    public List<Training> getTrainerTrainings(String trainerUsername,
                                               LocalDate fromDate, LocalDate toDate,
                                               String traineeFirstName) {
-        authenticationService.authenticate(trainerUsername, password);
         return trainingDao.findTrainerTrainings(trainerUsername, fromDate, toDate, traineeFirstName);
     }
 }

@@ -7,14 +7,14 @@ import java.util.List;
 
 public interface TrainingService {
 
-    Training addTraining(String traineeUsername, String password, String trainerUsername,
+    Training addTraining(String traineeUsername, String trainerUsername,
                          String trainingName, LocalDate date, Long duration);
 
-    List<Training> getTraineeTrainings(String traineeUsername, String password,
+    List<Training> getTraineeTrainings(String traineeUsername,
                                        LocalDate fromDate, LocalDate toDate,
                                        String trainerFirstName, String trainingTypeName);
 
-    List<Training> getTrainerTrainings(String trainerUsername, String password,
+    List<Training> getTrainerTrainings(String trainerUsername,
                                        LocalDate fromDate, LocalDate toDate,
                                        String traineeFirstName);
 

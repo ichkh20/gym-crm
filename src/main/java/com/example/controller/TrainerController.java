@@ -10,7 +10,8 @@ import com.example.entity.Trainer;
 import com.example.entity.Training;
 import com.example.mapper.TrainerMapper;
 import com.example.mapper.TrainingMapper;
-import com.example.security.Credentials;
+import com.example.security.JwtService;
+import com.example.service.RegistrationResult;
 import com.example.service.TrainerService;
 import com.example.service.TrainingService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,46 +36,45 @@ public class TrainerController {
     private final TrainerMapper trainerMapper;
     private final TrainingService trainingService;
     private final TrainingMapper trainingMapper;
+    private final JwtService jwtService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Register a new trainer, returning the generated username and password")
+    @Operation(summary = "Register a new trainer, returning the generated username, password and token")
     public RegistrationResponse register(@Valid @RequestBody TrainerRegistrationRequest request) {
         log.info("REST register trainer firstName={} lastName={}",
                 request.getFirstName(), request.getLastName());
-        Trainer created = trainerService.createTrainer(trainerMapper.toEntity(request));
-        return trainerMapper.toRegistrationResponse(created);
+        RegistrationResult<Trainer> created = trainerService.createTrainer(trainerMapper.toEntity(request));
+        String token = jwtService.generateToken(created.entity().getUser().getUserName());
+        return trainerMapper.toRegistrationResponse(created, token);
     }
 
     @GetMapping("/{username}")
     @Operation(summary = "Get a trainer profile by username")
-    public TrainerProfileResponse getProfile(@PathVariable String username, Credentials credentials) {
+    public TrainerProfileResponse getProfile(@PathVariable String username) {
         log.info("REST get trainer profile username={}", username);
-        Trainer trainer = trainerService.getTrainerProfile(username, credentials.password());
+        Trainer trainer = trainerService.getTrainerProfile(username);
         return trainerMapper.toProfileResponse(trainer);
     }
 
     @PutMapping("/{username}")
     @Operation(summary = "Update a trainer profile (specialization is read-only)")
     public TrainerProfileResponse updateProfile(@PathVariable String username,
-                                                @Valid @RequestBody UpdateTrainerProfileRequest request,
-                                                Credentials credentials) {
+                                                @Valid @RequestBody UpdateTrainerProfileRequest request) {
         log.info("REST update trainer profile username={}", username);
-        Trainer updated = trainerService.updateTrainer(
-                username, credentials.password(), trainerMapper.toEntity(request));
+        Trainer updated = trainerService.updateTrainer(username, trainerMapper.toEntity(request));
         return trainerMapper.toProfileResponse(updated);
     }
 
     @PatchMapping("/{username}/status")
     @Operation(summary = "Activate or deactivate a trainer")
     public void updateTrainerStatus(@PathVariable String username,
-                                    @Valid @RequestBody UpdateStatusRequest request,
-                                    Credentials credentials) {
+                                    @Valid @RequestBody UpdateStatusRequest request) {
         log.info("REST update trainer status username={} status={}", username, request.getIsActive());
         if (Boolean.TRUE.equals(request.getIsActive())) {
-            trainerService.activateTrainer(username, credentials.password());
+            trainerService.activateTrainer(username);
         } else {
-            trainerService.deactivateTrainer(username, credentials.password());
+            trainerService.deactivateTrainer(username);
         }
     }
 
@@ -84,11 +84,10 @@ public class TrainerController {
             @PathVariable String username,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodTo,
-            @RequestParam(required = false) String traineeName,
-            Credentials credentials) {
+            @RequestParam(required = false) String traineeName) {
         log.info("REST get trainer trainings username={}", username);
         List<Training> trainings = trainingService.getTrainerTrainings(
-                username, credentials.password(), periodFrom, periodTo, traineeName);
+                username, periodFrom, periodTo, traineeName);
         return trainingMapper.toTrainerTrainingResponseList(trainings);
     }
 }

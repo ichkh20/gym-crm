@@ -23,6 +23,21 @@ public class GlobalExceptionHandler {
         return new ErrorResponse(HttpStatus.UNAUTHORIZED.value(), ex.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.security.authentication.LockedException.class)
+    @ResponseStatus(HttpStatus.LOCKED)
+    public ErrorResponse handleLocked(org.springframework.security.authentication.LockedException ex) {
+        log.warn("Login blocked: {}", ex.getMessage());
+        return new ErrorResponse(HttpStatus.LOCKED.value(),
+                "Account is temporarily locked due to too many failed login attempts");
+    }
+
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorResponse handleSpringAuthentication(org.springframework.security.core.AuthenticationException ex) {
+        log.warn("Login failed: {}", ex.getMessage());
+        return new ErrorResponse(HttpStatus.UNAUTHORIZED.value(), "Invalid username or password");
+    }
+
     @ExceptionHandler(EntityNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ErrorResponse handleNotFound(EntityNotFoundException ex) {

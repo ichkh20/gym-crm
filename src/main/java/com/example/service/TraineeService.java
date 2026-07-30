@@ -7,24 +7,20 @@ import java.util.List;
 
 public interface TraineeService {
 
-    Trainee createTrainee(Trainee trainee);
+    RegistrationResult<Trainee> createTrainee(Trainee trainee);
 
-    Trainee getTraineeByUsername(String username, String password);
+    Trainee getTraineeProfile(String username);
 
-    Trainee getTraineeProfile(String username, String password);
+    Trainee updateTrainee(String username, Trainee updatedData);
 
-    Trainee updateTrainee(String username, String password, Trainee updatedData);
+    Trainee updateTrainerList(String username, List<String> trainerUsernames);
 
-    Trainee updateTrainerList(String username, String password, List<String> trainerUsernames);
+    List<Trainer> getUnassignedTrainers(String username);
 
-    List <Trainer> getUnassignedTrainers(String username, String password);
+    void activateTrainee(String username);
 
-    void changeTraineePassword(String username, String password, String newPassword);
+    void deactivateTrainee(String username);
 
-    void activateTrainee(String username, String password);
-
-    void deactivateTrainee(String username, String password);
-
-    void deleteTrainee(String username, String password);
+    void deleteTrainee(String username);
 
 }

@@ -1,7 +1,6 @@
 package com.example.controller;
 
 import com.example.dto.AddTrainingRequest;
-import com.example.security.Credentials;
 import com.example.service.TrainingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,13 +22,11 @@ public class TrainingController {
 
     @PostMapping
     @Operation(summary = "Add a training between a trainee and a trainer")
-    public void addTraining(@Valid @RequestBody AddTrainingRequest request,
-                            Credentials credentials) {
+    public void addTraining(@Valid @RequestBody AddTrainingRequest request) {
         log.info("REST add training traineeUsername={} trainerUsername={} name={}",
                 request.getTraineeUsername(), request.getTrainerUsername(), request.getTrainingName());
         trainingService.addTraining(
                 request.getTraineeUsername(),
-                credentials.password(),
                 request.getTrainerUsername(),
                 request.getTrainingName(),
                 request.getTrainingDate(),

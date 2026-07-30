@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
@@ -21,6 +22,8 @@ class AuthenticationServiceTest {
 
     @Mock
     private UserDao userDao;
+    @Mock
+    private PasswordEncoder passwordEncoder;
     @InjectMocks
     private AuthenticationService service;
 
@@ -33,7 +36,8 @@ class AuthenticationServiceTest {
 
     @Test
     void authenticatePassesWhenPasswordMatches() {
-        when(userDao.findByUsername("John.Doe")).thenReturn(Optional.of(userWithPassword("secret")));
+        when(userDao.findByUsername("John.Doe")).thenReturn(Optional.of(userWithPassword("hashed")));
+        when(passwordEncoder.matches("secret", "hashed")).thenReturn(true);
         assertDoesNotThrow(() -> service.authenticate("John.Doe", "secret"));
     }
 
@@ -51,11 +55,13 @@ class AuthenticationServiceTest {
 
     @Test
     void changePasswordUpdatesUserWhenOldPasswordMatches() {
-        when(userDao.findByUsername("John.Doe")).thenReturn(Optional.of(userWithPassword("oldPass")));
+        when(userDao.findByUsername("John.Doe")).thenReturn(Optional.of(userWithPassword("oldHash")));
+        when(passwordEncoder.matches("oldPass", "oldHash")).thenReturn(true);
+        when(passwordEncoder.encode("newPass")).thenReturn("hashedNew");
 
         service.changePassword("John.Doe", "oldPass", "newPass");
 
-        assertEquals("newPass", userDao.findByUsername("John.Doe").orElseThrow().getPassword());
+        assertEquals("hashedNew", userDao.findByUsername("John.Doe").orElseThrow().getPassword());
     }
 
     @Test

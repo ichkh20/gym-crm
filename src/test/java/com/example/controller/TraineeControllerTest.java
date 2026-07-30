@@ -9,7 +9,8 @@ import com.example.exception.GlobalExceptionHandler;
 import com.example.mapper.TraineeMapper;
 import com.example.mapper.TrainerMapper;
 import com.example.mapper.TrainingMapper;
-import com.example.security.CredentialsArgumentResolver;
+import com.example.security.JwtService;
+import com.example.service.RegistrationResult;
 import com.example.service.TraineeService;
 import com.example.service.TrainingService;
 import jakarta.persistence.EntityNotFoundException;
@@ -20,8 +21,6 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
-
-import java.util.Base64;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -43,9 +42,10 @@ class TraineeControllerTest {
     private TraineeService traineeService;
     @Mock
     private TrainingService trainingService;
+    @Mock
+    private JwtService jwtService;
 
     private MockMvc mockMvc;
-    private final String auth = "Basic " + Base64.getEncoder().encodeToString("John.Doe:pass".getBytes());
 
     @BeforeEach
     void setUp() {
@@ -53,9 +53,9 @@ class TraineeControllerTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         TraineeController controller = new TraineeController(
-                traineeService, new TraineeMapper(), new TrainerMapper(), trainingService, new TrainingMapper());
+                traineeService, new TraineeMapper(), new TrainerMapper(), trainingService,
+                new TrainingMapper(), jwtService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setCustomArgumentResolvers(new CredentialsArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .build();
@@ -84,16 +84,18 @@ class TraineeControllerTest {
     }
 
     @Test
-    void registerReturns201WithCredentials() throws Exception {
+    void registerReturns201WithCredentialsAndToken() throws Exception {
         Trainee created = new Trainee();
         created.setUser(user("John", "Doe", "John.Doe"));
-        when(traineeService.createTrainee(any())).thenReturn(created);
+        when(traineeService.createTrainee(any())).thenReturn(new RegistrationResult<>(created, "pass"));
+        when(jwtService.generateToken("John.Doe")).thenReturn("tok");
 
         mockMvc.perform(post("/api/trainees").contentType("application/json")
                         .content("{\"firstName\":\"John\",\"lastName\":\"Doe\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value("John.Doe"))
-                .andExpect(jsonPath("$.password").value("pass"));
+                .andExpect(jsonPath("$.password").value("pass"))
+                .andExpect(jsonPath("$.token").value("tok"));
     }
 
     @Test
@@ -105,9 +107,9 @@ class TraineeControllerTest {
 
     @Test
     void getProfileReturns200WithTrainers() throws Exception {
-        when(traineeService.getTraineeProfile(eq("John.Doe"), any())).thenReturn(traineeWithTrainer());
+        when(traineeService.getTraineeProfile("John.Doe")).thenReturn(traineeWithTrainer());
 
-        mockMvc.perform(get("/api/trainees/John.Doe").header("Authorization", auth))
+        mockMvc.perform(get("/api/trainees/John.Doe"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("John"))
                 .andExpect(jsonPath("$.trainers[0].username").value("Anna.Smith"))
@@ -116,25 +118,19 @@ class TraineeControllerTest {
 
     @Test
     void getProfileNotFoundReturns404() throws Exception {
-        when(traineeService.getTraineeProfile(any(), any()))
+        when(traineeService.getTraineeProfile(any()))
                 .thenThrow(new EntityNotFoundException("Trainee not found"));
 
-        mockMvc.perform(get("/api/trainees/Ghost.User").header("Authorization", auth))
+        mockMvc.perform(get("/api/trainees/Ghost.User"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void activateStatusCallsActivate() throws Exception {
-        mockMvc.perform(patch("/api/trainees/John.Doe/status").header("Authorization", auth)
+        mockMvc.perform(patch("/api/trainees/John.Doe/status")
                         .contentType("application/json").content("{\"isActive\":true}"))
                 .andExpect(status().isOk());
-        verify(traineeService).activateTrainee(eq("John.Doe"), any());
-    }
-
-    @Test
-    void missingAuthHeaderReturns401() throws Exception {
-        mockMvc.perform(get("/api/trainees/John.Doe"))
-                .andExpect(status().isUnauthorized());
+        verify(traineeService).activateTrainee("John.Doe");
     }
 
     private Training training() {
@@ -156,9 +152,9 @@ class TraineeControllerTest {
 
     @Test
     void updateProfileReturns200WithTrainers() throws Exception {
-        when(traineeService.updateTrainee(eq("John.Doe"), any(), any())).thenReturn(traineeWithTrainer());
+        when(traineeService.updateTrainee(eq("John.Doe"), any())).thenReturn(traineeWithTrainer());
 
-        mockMvc.perform(put("/api/trainees/John.Doe").header("Authorization", auth)
+        mockMvc.perform(put("/api/trainees/John.Doe")
                         .contentType("application/json")
                         .content("{\"firstName\":\"John\",\"lastName\":\"Doe\",\"isActive\":true}"))
                 .andExpect(status().isOk())
@@ -172,18 +168,18 @@ class TraineeControllerTest {
         TrainingType type = new TrainingType();
         type.setTypeName("Cardio");
         trainer.setSpecialization(type);
-        when(traineeService.getUnassignedTrainers(eq("John.Doe"), any())).thenReturn(List.of(trainer));
+        when(traineeService.getUnassignedTrainers("John.Doe")).thenReturn(List.of(trainer));
 
-        mockMvc.perform(get("/api/trainees/John.Doe/unassigned-trainers").header("Authorization", auth))
+        mockMvc.perform(get("/api/trainees/John.Doe/unassigned-trainers"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].username").value("Anna.Smith"));
     }
 
     @Test
     void updateTrainerListReturns200() throws Exception {
-        when(traineeService.updateTrainerList(eq("John.Doe"), any(), any())).thenReturn(traineeWithTrainer());
+        when(traineeService.updateTrainerList(eq("John.Doe"), any())).thenReturn(traineeWithTrainer());
 
-        mockMvc.perform(put("/api/trainees/John.Doe/trainers").header("Authorization", auth)
+        mockMvc.perform(put("/api/trainees/John.Doe/trainers")
                         .contentType("application/json").content("{\"trainers\":[\"Anna.Smith\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].username").value("Anna.Smith"));
@@ -191,10 +187,10 @@ class TraineeControllerTest {
 
     @Test
     void getTrainingsReturns200() throws Exception {
-        when(trainingService.getTraineeTrainings(eq("John.Doe"), any(), any(), any(), any(), any()))
+        when(trainingService.getTraineeTrainings(eq("John.Doe"), any(), any(), any(), any()))
                 .thenReturn(List.of(training()));
 
-        mockMvc.perform(get("/api/trainees/John.Doe/trainings").header("Authorization", auth))
+        mockMvc.perform(get("/api/trainees/John.Doe/trainings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].trainingName").value("Leg Day"))
                 .andExpect(jsonPath("$[0].trainerName").value("Anna"));
