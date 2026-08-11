@@ -1,0 +1,20 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: workload-microservice
+
+eureka:
+  client:
+    service-url:
+      defaultZone: "http://localhost:8761/eureka/"
+
+jwt:
+  secret: ${JWT_SECRET:afLUfy5/Z+BfGcyDNlwe63lV26ZWvjGgXk3bE6H8nnQ=}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info

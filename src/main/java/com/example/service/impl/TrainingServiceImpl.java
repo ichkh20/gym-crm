@@ -8,6 +8,8 @@ import com.example.entity.Trainer;
 import com.example.entity.Training;
 import com.example.metrics.GymMetrics;
 import com.example.service.TrainingService;
+import com.example.workload.ActionType;
+import com.example.workload.WorkloadNotifier;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +29,7 @@ public class TrainingServiceImpl implements TrainingService {
     private final TraineeDao traineeDao;
     private final TrainerDao trainerDao;
     private final GymMetrics gymMetrics;
+    private final WorkloadNotifier workloadNotifier;
 
     @Override
     @Transactional
@@ -51,6 +54,7 @@ public class TrainingServiceImpl implements TrainingService {
 
         trainingDao.create(training);
         gymMetrics.trainingAdded();
+        workloadNotifier.notify(trainer, date, duration, ActionType.ADD);
         log.info("Added training name={} traineeUsername={} trainerUsername={}",
                 trainingName, traineeUsername, trainerUsername);
         return training;

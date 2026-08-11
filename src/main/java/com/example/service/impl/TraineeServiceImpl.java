@@ -4,10 +4,13 @@ import com.example.dao.TraineeDao;
 import com.example.dao.TrainerDao;
 import com.example.entity.Trainee;
 import com.example.entity.Trainer;
+import com.example.entity.Training;
 import com.example.metrics.GymMetrics;
 import com.example.service.RegistrationResult;
 import com.example.service.TraineeService;
 import com.example.util.ValidationUtils;
+import com.example.workload.ActionType;
+import com.example.workload.WorkloadNotifier;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +30,7 @@ public class TraineeServiceImpl implements TraineeService {
     private final TrainerDao trainerDao;
     private final UserCredentialsGenerator userCredentialsGenerator;
     private final GymMetrics gymMetrics;
+    private final WorkloadNotifier workloadNotifier;
 
     @Override
     @Transactional
@@ -106,6 +110,10 @@ public class TraineeServiceImpl implements TraineeService {
     public void deleteTrainee(String username) {
         Trainee trainee = traineeDao.findByUsername(username)
                 .orElseThrow(() -> new EntityNotFoundException("Trainee not found: " + username));
+        for (Training training : trainee.getTrainings()) {
+            workloadNotifier.notify(training.getTrainer(), training.getDate(),
+                    training.getDuration(), ActionType.DELETE);
+        }
         traineeDao.delete(trainee);
         log.info("Deleted trainee username={}", username);
     }

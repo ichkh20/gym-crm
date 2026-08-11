@@ -26,3 +26,8 @@ management:
 jwt:
   secret: ${JWT_SECRET:afLUfy5/Z+BfGcyDNlwe63lV26ZWvjGgXk3bE6H8nnQ=}
   expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: "http://localhost:8761/eureka/"

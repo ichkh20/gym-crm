@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: workload-microservice
+
+eureka:
+  client:
+    enabled: false
+
+jwt:
+  secret: afLUfy5/Z+BfGcyDNlwe63lV26ZWvjGgXk3bE6H8nnQ=

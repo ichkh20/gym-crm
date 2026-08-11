@@ -6,6 +6,9 @@ import com.example.service.RegistrationResult;
 import com.example.entity.Trainee;
 import com.example.entity.Trainer;
 import com.example.entity.User;
+import com.example.entity.Training;
+import com.example.workload.ActionType;
+import com.example.workload.WorkloadNotifier;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +17,7 @@ import com.example.metrics.GymMetrics;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,6 +40,8 @@ class TraineeServiceImplTest {
     private UserCredentialsGenerator userCredentialsGenerator;
     @Mock
     private GymMetrics gymMetrics;
+    @Mock
+    private WorkloadNotifier workloadNotifier;
     @InjectMocks
     private TraineeServiceImpl service;
 
@@ -143,6 +149,25 @@ class TraineeServiceImplTest {
 
         service.deleteTrainee("John.Doe");
 
+        verify(traineeDao).delete(existing);
+    }
+
+    @Test
+    void deleteNotifiesWorkloadDeleteForEachTraining() {
+        Trainee existing = trainee("John", "Doe", "John.Doe", true);
+        Trainer trainer = new Trainer();
+        trainer.setUser(new User());
+        trainer.getUser().setUserName("Anna.Smith");
+        Training training = new Training();
+        training.setTrainer(trainer);
+        training.setDate(LocalDate.of(2026, 5, 1));
+        training.setDuration(60L);
+        existing.getTrainings().add(training);
+        when(traineeDao.findByUsername("John.Doe")).thenReturn(Optional.of(existing));
+
+        service.deleteTrainee("John.Doe");
+
+        verify(workloadNotifier).notify(trainer, LocalDate.of(2026, 5, 1), 60L, ActionType.DELETE);
         verify(traineeDao).delete(existing);
     }
 

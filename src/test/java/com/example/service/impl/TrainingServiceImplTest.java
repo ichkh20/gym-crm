@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import com.example.metrics.GymMetrics;
+import com.example.workload.ActionType;
+import com.example.workload.WorkloadNotifier;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -38,6 +40,8 @@ class TrainingServiceImplTest {
     private TrainerDao trainerDao;
     @Mock
     private GymMetrics gymMetrics;
+    @Mock
+    private WorkloadNotifier workloadNotifier;
     @InjectMocks
     private TrainingServiceImpl service;
 
@@ -72,6 +76,7 @@ class TrainingServiceImplTest {
                 "Morning", LocalDate.of(2026, 1, 1), 60L);
 
         verify(trainingDao).create(any(Training.class));
+        verify(workloadNotifier).notify(trainer, LocalDate.of(2026, 1, 1), 60L, ActionType.ADD);
         assertSame(trainee, result.getTrainee());
         assertSame(trainer, result.getTrainer());
         assertSame(cardio, result.getType());

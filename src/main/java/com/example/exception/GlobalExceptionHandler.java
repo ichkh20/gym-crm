@@ -45,6 +45,13 @@ public class GlobalExceptionHandler {
         return new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse handleNoResource(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        log.warn("No resource for path: {}", ex.getResourcePath());
+        return new ErrorResponse(HttpStatus.NOT_FOUND.value(), "Resource not found");
+    }
+
     @ExceptionHandler(IllegalStateException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleConflict(IllegalStateException ex) {
