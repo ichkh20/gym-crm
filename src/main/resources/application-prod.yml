@@ -3,6 +3,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://prod-db-host:5432/gym_crm_prod}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  activemq:
+    broker-url: ${ACTIVEMQ_BROKER_URL}
+    user: ${ACTIVEMQ_USER}
+    password: ${ACTIVEMQ_PASSWORD}
   jpa:
     show-sql: false
     hibernate:

@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: workload-microservice
+  profiles:
+    default: local
+  jms:
+    listener:
+      min-concurrency: 1
+      max-concurrency: 5
 
 eureka:
   client:

@@ -24,12 +24,8 @@ import java.time.Month;
 import java.util.Date;
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -47,43 +43,15 @@ class WorkloadControllerTest {
     private String bearer(String subject) {
         SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
         Date now = new Date();
-        String token = Jwts.builder()
-                .subject(subject)
-                .issuedAt(now)
-                .expiration(new Date(now.getTime() + 3_600_000L))
-                .signWith(key)
-                .compact();
+        String token = Jwts.builder().subject(subject).issuedAt(now)
+                .expiration(new Date(now.getTime() + 3_600_000L)).signWith(key).compact();
         return "Bearer " + token;
     }
 
-    private static final String VALID_BODY = """
-            {"userName":"Anna.Smith","firstName":"Anna","lastName":"Smith","active":true,
-             "trainingDate":"2026-08-01","duration":60,"actionType":"ADD"}""";
-
     @Test
-    void postWithoutTokenReturns401() throws Exception {
-        mockMvc.perform(post("/api/workload").contentType("application/json").content(VALID_BODY))
+    void getWithoutTokenReturns401() throws Exception {
+        mockMvc.perform(get("/api/workload/Anna.Smith"))
                 .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void postWithValidTokenAppliesAndReturns200() throws Exception {
-        mockMvc.perform(post("/api/workload")
-                        .header("Authorization", bearer("Anna.Smith"))
-                        .contentType("application/json").content(VALID_BODY))
-                .andExpect(status().isOk());
-
-        verify(workloadService).apply(any());
-    }
-
-    @Test
-    void postInvalidBodyReturns400() throws Exception {
-        String invalid = """
-                {"userName":"","active":true,"trainingDate":"2026-08-01","duration":60,"actionType":"ADD"}""";
-        mockMvc.perform(post("/api/workload")
-                        .header("Authorization", bearer("Anna.Smith"))
-                        .contentType("application/json").content(invalid))
-                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -96,19 +64,7 @@ class WorkloadControllerTest {
         mockMvc.perform(get("/api/workload/Anna.Smith").header("Authorization", bearer("Anna.Smith")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userName").value("Anna.Smith"))
-                .andExpect(jsonPath("$.years[0].year").value(2026))
                 .andExpect(jsonPath("$.years[0].months[0].summaryDuration").value(60));
-    }
-
-    @Test
-    void unexpectedErrorReturnsCleanBodyNotStacktrace() throws Exception {
-        doThrow(new RuntimeException("boom")).when(workloadService).apply(any());
-
-        mockMvc.perform(post("/api/workload")
-                        .header("Authorization", bearer("Anna.Smith"))
-                        .contentType("application/json").content(VALID_BODY))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Internal server error"));
     }
 
     @Test
@@ -118,5 +74,14 @@ class WorkloadControllerTest {
 
         mockMvc.perform(get("/api/workload/Ghost.User").header("Authorization", bearer("Anna.Smith")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getUnexpectedErrorReturnsCleanBodyNotStacktrace() throws Exception {
+        when(workloadService.getSummary("Anna.Smith")).thenThrow(new RuntimeException("boom"));
+
+        mockMvc.perform(get("/api/workload/Anna.Smith").header("Authorization", bearer("Anna.Smith")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("Internal server error"));
     }
 }

@@ -1,6 +1,9 @@
 spring:
   application:
     name: workload-microservice
+  jms:
+    listener:
+      auto-startup: false
 
 eureka:
   client:
