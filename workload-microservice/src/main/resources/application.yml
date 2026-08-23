@@ -10,6 +10,9 @@ spring:
     listener:
       min-concurrency: 1
       max-concurrency: 5
+  data:
+    mongodb:
+      auto-index-creation: true
 
 eureka:
   client:

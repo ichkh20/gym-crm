@@ -1,3 +1,6 @@
 spring:
   activemq:
     broker-url: tcp://localhost:61616
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/workload

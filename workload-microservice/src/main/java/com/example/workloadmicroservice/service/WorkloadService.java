@@ -1,11 +1,11 @@
 package com.example.workloadmicroservice.service;
 
+import com.example.workloadmicroservice.document.WorkloadDocument;
 import com.example.workloadmicroservice.dto.WorkloadRequest;
 import com.example.workloadmicroservice.dto.WorkloadSummaryResponse;
 import com.example.workloadmicroservice.dto.WorkloadSummaryResponse.MonthSummary;
 import com.example.workloadmicroservice.dto.WorkloadSummaryResponse.YearSummary;
 import com.example.workloadmicroservice.entity.ActionType;
-import com.example.workloadmicroservice.entity.TrainerWorkload;
 import com.example.workloadmicroservice.repository.WorkloadRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,9 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Month;
-import java.util.EnumMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @Service
 @Slf4j
@@ -26,53 +25,87 @@ public class WorkloadService {
     private final WorkloadRepository workloadRepository;
 
     public void apply(WorkloadRequest request) {
-        TrainerWorkload workload = workloadRepository.findOrCreate(request.getUserName());
-        synchronized (workload) {
-            workload.setFirstName(request.getFirstName());
-            workload.setLastName(request.getLastName());
-            workload.setActive(Boolean.TRUE.equals(request.getActive()));
+        WorkloadDocument document = workloadRepository.findById(request.getUserName())
+                .orElseGet(() -> newDocument(request.getUserName()));
 
-            int year = request.getTrainingDate().getYear();
-            Month month = request.getTrainingDate().getMonth();
-            Map<Month, Long> months = workload.getMonthlyMinutes()
-                    .computeIfAbsent(year, y -> new EnumMap<>(Month.class));
+        document.setFirstName(request.getFirstName());
+        document.setLastName(request.getLastName());
+        document.setActive(Boolean.TRUE.equals(request.getActive()));
 
-            long current = months.getOrDefault(month, 0L);
-            long updated = request.getActionType() == ActionType.ADD
-                    ? current + request.getDuration()
-                    : current - request.getDuration();
+        int yearValue = request.getTrainingDate().getYear();
+        int monthValue = request.getTrainingDate().getMonthValue();
+        WorkloadDocument.YearSummary year = findOrCreateYear(document, yearValue);
+        WorkloadDocument.MonthSummary month = findOrCreateMonth(year, monthValue);
 
-            if (updated > 0) {
-                months.put(month, updated);
-            } else {
-                months.remove(month);
-                if (months.isEmpty()) {
-                    workload.getMonthlyMinutes().remove(year);
-                }
+        long updated = request.getActionType() == ActionType.ADD
+                ? month.getSummaryDuration() + request.getDuration()
+                : month.getSummaryDuration() - request.getDuration();
+
+        if (updated > 0) {
+            month.setSummaryDuration(updated);
+        } else {
+            year.getMonths().remove(month);
+            if (year.getMonths().isEmpty()) {
+                document.getYears().remove(year);
             }
-            log.debug("Applied {} of {} minutes for username={} {}/{}",
-                    request.getActionType(), request.getDuration(), request.getUserName(), month, year);
         }
+
+        workloadRepository.save(document);
+        log.debug("Applied {} of {} minutes for username={} {}/{}",
+                request.getActionType(), request.getDuration(), request.getUserName(), monthValue, yearValue);
     }
 
     public WorkloadSummaryResponse getSummary(String username) {
-        TrainerWorkload workload = workloadRepository.findByUsername(username)
+        WorkloadDocument document = workloadRepository.findById(username)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "No workload recorded for trainer: " + username));
 
-        synchronized (workload) {
-            List<YearSummary> years = workload.getMonthlyMinutes().entrySet().stream()
-                    .sorted(Map.Entry.comparingByKey())
-                    .map(yearEntry -> new YearSummary(
-                            yearEntry.getKey(),
-                            yearEntry.getValue().entrySet().stream()
-                                    .map(monthEntry -> new MonthSummary(monthEntry.getKey(), monthEntry.getValue()))
-                                    .toList()))
-                    .toList();
+        List<YearSummary> years = document.getYears().stream()
+                .map(year -> new YearSummary(
+                        year.getYear(),
+                        year.getMonths().stream()
+                                .map(month -> new MonthSummary(Month.of(month.getMonth()), month.getSummaryDuration()))
+                                .toList()))
+                .toList();
 
-            return new WorkloadSummaryResponse(
-                    workload.getUsername(), workload.getFirstName(),
-                    workload.getLastName(), workload.isActive(), years);
+        return new WorkloadSummaryResponse(document.getUserName(), document.getFirstName(),
+                document.getLastName(), document.getActive(), years);
+    }
+
+    private WorkloadDocument newDocument(String userName) {
+        WorkloadDocument document = new WorkloadDocument();
+        document.setUserName(userName);
+        document.setYears(new ArrayList<>());
+        return document;
+    }
+
+    private WorkloadDocument.YearSummary findOrCreateYear(WorkloadDocument document, int yearValue) {
+        if (document.getYears() == null) {
+            document.setYears(new ArrayList<>());
         }
+        return document.getYears().stream()
+                .filter(year -> year.getYear() == yearValue)
+                .findFirst()
+                .orElseGet(() -> {
+                    WorkloadDocument.YearSummary created =
+                            new WorkloadDocument.YearSummary(yearValue, new ArrayList<>());
+                    document.getYears().add(created);
+                    return created;
+                });
+    }
+
+    private WorkloadDocument.MonthSummary findOrCreateMonth(WorkloadDocument.YearSummary year, int monthValue) {
+        if (year.getMonths() == null) {
+            year.setMonths(new ArrayList<>());
+        }
+        return year.getMonths().stream()
+                .filter(month -> month.getMonth() == monthValue)
+                .findFirst()
+                .orElseGet(() -> {
+                    WorkloadDocument.MonthSummary created =
+                            new WorkloadDocument.MonthSummary(monthValue, 0L);
+                    year.getMonths().add(created);
+                    return created;
+                });
     }
 }

@@ -1,23 +1,12 @@
 package com.example.workloadmicroservice.repository;
 
-import com.example.workloadmicroservice.entity.TrainerWorkload;
-import org.springframework.stereotype.Component;
+import com.example.workloadmicroservice.document.WorkloadDocument;
+import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.stereotype.Repository;
 
-import java.util.HashMap;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
 
-@Component
-public class WorkloadRepository {
-
-    private final ConcurrentHashMap<String, TrainerWorkload> store = new ConcurrentHashMap<>();
-
-    public TrainerWorkload findOrCreate(String username) {
-        return store.computeIfAbsent(username,
-                u -> new TrainerWorkload(u, null, null, false, new HashMap<>()));
-    }
-
-    public Optional<TrainerWorkload> findByUsername(String username) {
-        return Optional.ofNullable(store.get(username));
-    }
+@Repository
+public interface WorkloadRepository extends MongoRepository<WorkloadDocument, String> {
+    List<WorkloadDocument> findByFirstNameAndLastName(String firstName, String lastName);
 }

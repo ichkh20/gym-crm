@@ -1,103 +1,135 @@
 package com.example.workloadmicroservice.service;
 
+import com.example.workloadmicroservice.document.WorkloadDocument;
 import com.example.workloadmicroservice.dto.WorkloadRequest;
 import com.example.workloadmicroservice.dto.WorkloadSummaryResponse;
-import com.example.workloadmicroservice.dto.WorkloadSummaryResponse.MonthSummary;
-import com.example.workloadmicroservice.dto.WorkloadSummaryResponse.YearSummary;
 import com.example.workloadmicroservice.entity.ActionType;
 import com.example.workloadmicroservice.repository.WorkloadRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class WorkloadServiceTest {
 
+    @Mock
+    private WorkloadRepository workloadRepository;
+    @InjectMocks
     private WorkloadService service;
-
-    @BeforeEach
-    void setUp() {
-        service = new WorkloadService(new WorkloadRepository());
-    }
 
     private WorkloadRequest request(String username, LocalDate date, long duration, ActionType action) {
         return new WorkloadRequest(username, "Anna", "Smith", true, date, duration, action);
     }
 
-    private long minutes(WorkloadSummaryResponse summary, int year, Month month) {
-        return summary.getYears().stream()
-                .filter(y -> y.getYear() == year)
-                .findFirst()
+    private WorkloadDocument documentWith(String username, int year, int month, long duration) {
+        WorkloadDocument.MonthSummary monthSummary = new WorkloadDocument.MonthSummary(month, duration);
+        WorkloadDocument.YearSummary yearSummary =
+                new WorkloadDocument.YearSummary(year, new ArrayList<>(List.of(monthSummary)));
+        return new WorkloadDocument(username, "Anna", "Smith", true, new ArrayList<>(List.of(yearSummary)));
+    }
+
+    private long minutes(WorkloadDocument document, int year, int month) {
+        return document.getYears().stream()
+                .filter(y -> y.getYear() == year).findFirst()
                 .flatMap(y -> y.getMonths().stream().filter(m -> m.getMonth() == month).findFirst())
-                .map(MonthSummary::getSummaryDuration)
+                .map(WorkloadDocument.MonthSummary::getSummaryDuration)
                 .orElse(0L);
     }
 
-    @Test
-    void addAccumulatesWithinSameMonth() {
-        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 10), 60, ActionType.ADD));
-        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 20), 30, ActionType.ADD));
-
-        assertEquals(90, minutes(service.getSummary("Anna.Smith"), 2026, Month.JANUARY));
+    private WorkloadDocument saved() {
+        ArgumentCaptor<WorkloadDocument> captor = ArgumentCaptor.forClass(WorkloadDocument.class);
+        verify(workloadRepository).save(captor.capture());
+        return captor.getValue();
     }
 
     @Test
-    void addKeepsMonthsAndYearsSeparate() {
-        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 10), 60, ActionType.ADD));
-        service.apply(request("Anna.Smith", LocalDate.of(2026, 2, 10), 45, ActionType.ADD));
-        service.apply(request("Anna.Smith", LocalDate.of(2027, 1, 10), 15, ActionType.ADD));
+    void createsNewDocumentWhenAbsent() {
+        when(workloadRepository.findById("Anna.Smith")).thenReturn(Optional.empty());
 
-        WorkloadSummaryResponse summary = service.getSummary("Anna.Smith");
-        assertEquals(60, minutes(summary, 2026, Month.JANUARY));
-        assertEquals(45, minutes(summary, 2026, Month.FEBRUARY));
-        assertEquals(15, minutes(summary, 2027, Month.JANUARY));
+        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 10), 60, ActionType.ADD));
+
+        WorkloadDocument doc = saved();
+        assertEquals("Anna.Smith", doc.getUserName());
+        assertEquals("Anna", doc.getFirstName());
+        assertEquals(60, minutes(doc, 2026, 1));
+    }
+
+    @Test
+    void accumulatesOntoExistingMonth() {
+        when(workloadRepository.findById("Anna.Smith"))
+                .thenReturn(Optional.of(documentWith("Anna.Smith", 2026, 1, 60)));
+
+        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 20), 30, ActionType.ADD));
+
+        assertEquals(90, minutes(saved(), 2026, 1));
+    }
+
+    @Test
+    void addsNewMonthToExistingTrainer() {
+        when(workloadRepository.findById("Anna.Smith"))
+                .thenReturn(Optional.of(documentWith("Anna.Smith", 2026, 1, 60)));
+
+        service.apply(request("Anna.Smith", LocalDate.of(2026, 2, 5), 45, ActionType.ADD));
+
+        WorkloadDocument doc = saved();
+        assertEquals(60, minutes(doc, 2026, 1));
+        assertEquals(45, minutes(doc, 2026, 2));
     }
 
     @Test
     void deleteSubtractsFromMonth() {
-        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 10), 60, ActionType.ADD));
+        when(workloadRepository.findById("Anna.Smith"))
+                .thenReturn(Optional.of(documentWith("Anna.Smith", 2026, 1, 60)));
+
         service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 20), 20, ActionType.DELETE));
 
-        assertEquals(40, minutes(service.getSummary("Anna.Smith"), 2026, Month.JANUARY));
+        assertEquals(40, minutes(saved(), 2026, 1));
     }
 
     @Test
-    void deleteToZeroRemovesTheMonthAndYear() {
-        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 10), 60, ActionType.ADD));
+    void deleteToZeroPrunesMonthAndYear() {
+        when(workloadRepository.findById("Anna.Smith"))
+                .thenReturn(Optional.of(documentWith("Anna.Smith", 2026, 1, 60)));
+
         service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 20), 60, ActionType.DELETE));
 
-        assertTrue(service.getSummary("Anna.Smith").getYears().isEmpty());
+        assertTrue(saved().getYears().isEmpty());
     }
 
     @Test
-    void deleteBelowZeroFloorsAtEmpty() {
-        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 10), 30, ActionType.ADD));
-        service.apply(request("Anna.Smith", LocalDate.of(2026, 1, 20), 60, ActionType.DELETE));
-
-        assertEquals(0, minutes(service.getSummary("Anna.Smith"), 2026, Month.JANUARY));
-        assertTrue(service.getSummary("Anna.Smith").getYears().isEmpty());
-    }
-
-    @Test
-    void summaryCarriesLatestTrainerIdentity() {
-        service.apply(new WorkloadRequest("Anna.Smith", "Annie", "Smithson", false,
-                LocalDate.of(2026, 3, 1), 60L, ActionType.ADD));
+    void getSummaryMapsDocument() {
+        when(workloadRepository.findById("Anna.Smith"))
+                .thenReturn(Optional.of(documentWith("Anna.Smith", 2026, 8, 90)));
 
         WorkloadSummaryResponse summary = service.getSummary("Anna.Smith");
+
         assertEquals("Anna.Smith", summary.getUserName());
-        assertEquals("Annie", summary.getFirstName());
-        assertEquals("Smithson", summary.getLastName());
-        assertEquals(false, summary.getActive());
+        WorkloadSummaryResponse.MonthSummary month = summary.getYears().get(0).getMonths().get(0);
+        assertEquals(Month.AUGUST, month.getMonth());
+        assertEquals(90, month.getSummaryDuration());
     }
 
     @Test
     void getSummaryUnknownTrainerThrowsNotFound() {
+        when(workloadRepository.findById("Ghost.User")).thenReturn(Optional.empty());
+
         assertThrows(ResponseStatusException.class, () -> service.getSummary("Ghost.User"));
     }
 }
